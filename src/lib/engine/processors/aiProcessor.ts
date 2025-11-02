@@ -145,7 +145,13 @@ export class AIProcessor implements AIProcessorInterface {
     } else {
       // Process immediately
       console.log("[ PIPELINE ] AIProcessor executing immediately:", nodeInstanceId);
-      await this.executeAI(node, nodeInstanceId, resolvedProps, engine);
+      // Schedule next node right away so downstream can proceed; AI will finish asynchronously
+      const nextNodeId = node["next-node"];
+      if (nextNodeId) {
+        await engine.removeActiveInstance(nodeInstanceId);
+        await engine.scheduleNextNode(nextNodeId);
+      }
+      await this.executeAI(node, nodeInstanceId, resolvedProps, engine, true);
     }
   }
 
@@ -153,7 +159,8 @@ export class AIProcessor implements AIProcessorInterface {
     node: NodeObject,
     nodeInstanceId: NodeInstanceId,
     props: any,
-    engine: ExecutionEngine
+    engine: ExecutionEngine,
+    nextNodeAlreadyScheduled: boolean = false
   ): Promise<void> {
     const qid = node["write-data-id"] 
       ? `${nodeInstanceId}:${node["write-data-id"]}` 
@@ -265,6 +272,18 @@ export class AIProcessor implements AIProcessorInterface {
       await engine.addCompletedNode(nodeInstanceId);
       await engine.updateLatestNodeId(node["node-id"]);
       await engine.removeActiveInstance(nodeInstanceId);
+
+      // Schedule next node if present (unless it was already scheduled when enqueued)
+      if (!nextNodeAlreadyScheduled) {
+        const nextNodeId = node["next-node"];
+        if (nextNodeId) {
+          await engine.scheduleNextNode(nextNodeId);
+        } else {
+          // No next node - session completed
+          console.log("[ PIPELINE ] AIProcessor session completed, no next node");
+          await engine.updateStatus("completed");
+        }
+      }
     } catch (error) {
       // Handle error
       if (this.actionHistory) {
@@ -433,7 +452,8 @@ export class AIProcessor implements AIProcessorInterface {
     const dataMap = this.getDataMap();
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);
     
-    await this.executeAI(node, nodeInstanceId, resolvedProps, engine);
+    // Next node was already scheduled when enqueued, so pass true
+    await this.executeAI(node, nodeInstanceId, resolvedProps, engine, true);
   }
 }
 
