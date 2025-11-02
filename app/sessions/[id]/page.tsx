@@ -42,29 +42,33 @@ export default function SessionPage() {
   const session = useSession(sessionId);
   const blockHistory = useBlockHistory(sessionId);
 
-  const [nodeMap, setNodeMap] = useState<NodeMap | null>(null);
-
-  useEffect(() => {
-    // Load template based on session data
-    if (session?.nodeMapId) {
-      // Map nodeMapId to template file
-      let templatePath = "@/templates/simple-flow.json";
-      if (session.nodeMapId === "simple-flow-1") {
-        templatePath = "@/templates/simple-flow.json";
-      } else if (session.nodeMapId === "journal-flow-1") {
-        templatePath = "@/templates/journal-flow.json";
-      } else if (session.nodeMapId === "branch-example-1") {
-        templatePath = "@/templates/branch-example.json";
-      }
-
-      import(templatePath)
-        .then((mod) => setNodeMap(mod.default))
-        .catch(console.error);
-    }
-  }, [session?.nodeMapId]);
-
   // Initialize session execution
-  const { activeBlock, continue: handleContinue } = useSessionExecution(sessionId, nodeMap);
+  // For new sessions, nodeMap will be created from template
+  // For existing sessions, nodeMap comes from execution state snapshot
+  const { activeBlock, continue: handleContinue, setNodeMapFromTemplate } = useSessionExecution(sessionId);
+  
+  // Load template for new sessions only (before execution state exists)
+  useEffect(() => {
+    if (!session?.nodeMapId) return;
+    
+    // Load template for new sessions (when execution state doesn't exist yet)
+    let templatePath = "@/templates/simple-flow.json";
+    if (session.nodeMapId === "simple-flow-1") {
+      templatePath = "@/templates/simple-flow.json";
+    } else if (session.nodeMapId === "journal-flow-1") {
+      templatePath = "@/templates/journal-flow.json";
+    } else if (session.nodeMapId === "branch-example-1") {
+      templatePath = "@/templates/branch-example.json";
+    }
+
+    import(templatePath)
+      .then((mod) => {
+        // Set node map for new session creation
+        setNodeMapFromTemplate(mod.default);
+      })
+      .catch(console.error);
+  }, [session?.nodeMapId, setNodeMapFromTemplate]);
+  
 
   if (!isLoaded || (sessionId === "new" && !currentUser)) {
     return (

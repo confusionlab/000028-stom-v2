@@ -11,9 +11,10 @@ import { useExecutionState, useUpdateExecutionState, useCreateExecutionState } f
 import { useAllData } from "../stores/dataKVStore";
 import type { NodeMap, ExecutionState, ActiveBlock, NodeInstanceId, SessionId } from "../types";
 
-export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | null) {
+export function useSessionExecution(sessionId: SessionId) {
   const [activeBlock, setActiveBlock] = useState<ActiveBlock | null>(null);
   const [executionState, setExecutionState] = useState<ExecutionState | null>(null);
+  const [nodeMap, setNodeMap] = useState<NodeMap | null>(null);
   const managerRef = useRef<SessionExecutionManager | null>(null);
 
   // Get hooks
@@ -26,6 +27,29 @@ export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | nul
   const createExecutionState = useCreateExecutionState();
   const persistedExecutionState = useExecutionState(sessionId);
   const allData = useAllData(sessionId);
+
+  // Load node map from execution state snapshot (for resume) or wait for template loading
+  useEffect(() => {
+    if (persistedExecutionState?.nodeMapSnapshot) {
+      // Use the snapshot from execution state (immutable snapshot) - this is the correct approach
+      const snapshot = persistedExecutionState.nodeMapSnapshot;
+      const restoredNodeMap: NodeMap = {
+        "node-map-id": snapshot.nodeMapId,
+        "first-node": snapshot.firstNode,
+        nodes: snapshot.nodes,
+        metadata: snapshot.metadata,
+      };
+      setNodeMap(restoredNodeMap);
+    }
+  }, [persistedExecutionState]);
+
+  // Helper function to set node map from template (called by session page for new sessions)
+  const setNodeMapFromTemplate = useCallback((templateNodeMap: NodeMap) => {
+    // Only set if we don't have a node map from execution state
+    if (!nodeMap && !persistedExecutionState) {
+      setNodeMap(templateNodeMap);
+    }
+  }, [nodeMap, persistedExecutionState]);
 
   // Build data map from allData for interpolation
   const dataMap = useMemo(() => {
@@ -115,6 +139,7 @@ export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | nul
 
     // Load or start execution
     if (nodeMap && persistedExecutionState) {
+      // Resume existing execution - use snapshot from execution state
       // Convert Convex execution state to ExecutionState format
       const executionState: ExecutionState = {
         "session-id": sessionId,
@@ -126,9 +151,11 @@ export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | nul
         "active-instances": persistedExecutionState.activeInstances,
         error: persistedExecutionState.error,
       };
-      // Resume existing execution
-      manager.resume(executionState, nodeMap).catch(console.error);
-    } else if (nodeMap) {
+      // Resume with snapshot node map (immutable)
+      manager.resume(executionState, nodeMap).catch((error) => {
+        console.error("Failed to resume execution:", error);
+      });
+    } else if (nodeMap && !persistedExecutionState) {
       // Create execution state first, then start
       createExecutionState({
         sessionId: sessionId as any,
@@ -140,8 +167,12 @@ export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | nul
         },
       }).then(() => {
         // Start new execution
-        manager.start(nodeMap).catch(console.error);
-      }).catch(console.error);
+        manager.start(nodeMap).catch((error) => {
+          console.error("Failed to start execution:", error);
+        });
+      }).catch((error) => {
+        console.error("Failed to create execution state:", error);
+      });
     }
 
     return () => {
@@ -158,7 +189,9 @@ export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | nul
   return {
     activeBlock,
     executionState: executionState || persistedExecutionState,
+    nodeMap,
     continue: handleContinue,
+    setNodeMapFromTemplate,
   };
 }
 
