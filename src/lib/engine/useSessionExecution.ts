@@ -26,6 +26,10 @@ export function useSessionExecution(sessionId: SessionId) {
   const managerRef = useRef<SessionExecutionManager | null>(null);
   const [managerReady, setManagerReady] = useState(false);
 
+  // LOCAL RUNTIME DATA STORE (separate from Convex)
+  // This is the source of truth during runtime execution
+  const runtimeDataRef = useRef<Map<string, any[]>>(new Map());
+
   // Get hooks
   const appendBlockHistory = useAppendBlockHistory();
   const appendActionHistory = useAppendActionHistory();
@@ -35,7 +39,7 @@ export function useSessionExecution(sessionId: SessionId) {
   const updateExecutionState = useUpdateExecutionState(sessionId);
   const createExecutionState = useCreateExecutionState();
   const persistedExecutionState = useExecutionState(sessionId);
-  const allData = useAllData(sessionId);
+  const allData = useAllData(sessionId); // Only used for initial restore
   const allComponents = useAllComponents();
   const actionHistory = useActionHistory(sessionId);
 
@@ -62,17 +66,16 @@ export function useSessionExecution(sessionId: SessionId) {
     }
   }, [nodeMap, persistedExecutionState]);
 
-  // Build data map from allData for interpolation
-  const dataMap = useMemo(() => {
-    if (!allData) return new Map<string, any[]>();
+  // SYNC RUNTIME DATA STORE from Convex (only on initial load/resume)
+  useEffect(() => {
+    if (!allData) return;
     
-    const map = new Map<string, any[]>();
+    // Populate runtime data store from Convex for initial state
+    runtimeDataRef.current.clear();
     allData.forEach((dataKV) => {
-      // Convert instances array to the format expected by interpolation
       const instances = dataKV.instances.map(inst => inst.data);
-      map.set(dataKV.dataId, instances);
+      runtimeDataRef.current.set(dataKV.dataId, instances);
     });
-    return map;
   }, [allData]);
 
   // Track if execution has been initialized to prevent re-initialization
@@ -123,7 +126,10 @@ export function useSessionExecution(sessionId: SessionId) {
     };
 
     const hooks = {
-      getDataMap: () => dataMap,
+      getDataMap: () => {
+        // Return runtime data store (always current, separate from Convex reads)
+        return runtimeDataRef.current;
+      },
       getSchema,
       appendBlockHistory: async (params: {
         nodeInstanceId: NodeInstanceId;
@@ -175,10 +181,16 @@ export function useSessionExecution(sessionId: SessionId) {
         nodeInstanceId: NodeInstanceId;
         data: any;
       }) => {
+        // Write to Convex for persistence
         await appendData({
           ...params,
           sessionId: params.sessionId as any,
         });
+        
+        // Update local runtime data store immediately (optimistic)
+        const existingInstances = runtimeDataRef.current.get(params.dataId) || [];
+        const newInstances = [...existingInstances, params.data];
+        runtimeDataRef.current.set(params.dataId, newInstances);
       },
     };
 
@@ -279,7 +291,7 @@ export function useSessionExecution(sessionId: SessionId) {
         setManagerReady(false);
       }
     };
-  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, dataMap, allComponents, actionHistory]);
+  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, allComponents, actionHistory, appendBlockHistory, appendActionHistory, aiAction, upsertPage, appendData, updateExecutionState]);
 
   // Poll queue and processor state for observability
   useEffect(() => {

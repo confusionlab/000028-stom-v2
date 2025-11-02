@@ -116,38 +116,44 @@ export class ExecutionEngine {
   }
 
   private async routeToProcessor(node: NodeObject, nodeInstanceId: NodeInstanceId) {
-    switch (node["node-type"]) {
-      case "display":
-      case "input":
-        if (!this.activeBlockProcessor) {
-          throw new Error("ActiveBlockProcessor not set");
-        }
-        await this.activeBlockProcessor.process(node, nodeInstanceId, this);
-        break;
+    try {
+      switch (node["node-type"]) {
+        case "display":
+        case "input":
+          if (!this.activeBlockProcessor) {
+            throw new Error("ActiveBlockProcessor not set");
+          }
+          await this.activeBlockProcessor.process(node, nodeInstanceId, this);
+          break;
 
-      case "ai":
-        if (!this.aiProcessor) {
-          throw new Error("AIProcessor not set");
-        }
-        await this.aiProcessor.process(node, nodeInstanceId, this);
-        break;
+        case "ai":
+          if (!this.aiProcessor) {
+            throw new Error("AIProcessor not set");
+          }
+          await this.aiProcessor.process(node, nodeInstanceId, this);
+          break;
 
-      case "page":
-        if (!this.pageProcessor) {
-          throw new Error("PageProcessor not set");
-        }
-        await this.pageProcessor.process(node, nodeInstanceId, this);
-        break;
+        case "page":
+          if (!this.pageProcessor) {
+            throw new Error("PageProcessor not set");
+          }
+          await this.pageProcessor.process(node, nodeInstanceId, this);
+          break;
 
-      case "branch":
-        if (!this.branchProcessor) {
-          throw new Error("BranchProcessor not set");
-        }
-        await this.branchProcessor.process(node, nodeInstanceId, this);
-        break;
+        case "branch":
+          if (!this.branchProcessor) {
+            throw new Error("BranchProcessor not set");
+          }
+          await this.branchProcessor.process(node, nodeInstanceId, this);
+          break;
 
-      default:
-        throw new Error(`Unknown node type: ${node["node-type"]}`);
+        default:
+          throw new Error(`Unknown node type: ${node["node-type"]}`);
+      }
+    } catch (error) {
+      console.error("[ExecutionEngine] Error processing node:", node["node-id"], error);
+      this.callbacks.onError?.(error as Error);
+      throw error;
     }
   }
 

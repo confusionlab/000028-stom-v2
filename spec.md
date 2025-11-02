@@ -441,6 +441,47 @@ The following data is persisted in Convex:
   * AI Process Queue
   * Page Process Queue
 
+### 3.7.1 Local-Only Runtime Architecture
+
+**Key Design Principle:** All runtime execution operates on **local-only in-memory stores**. Convex is used **only** for initial restore (loading existing session state) and periodic autosave (throttled saves).
+
+**Runtime Data Flow:**
+
+1. **Session Start/Restore:**
+   * Load all session data from Convex once: Data KV, Block History, Action History, Execution State, Pages
+   * Copy data into local in-memory stores
+   * Begin execution using local stores as the source of truth
+
+2. **During Runtime:**
+   * All reads/writes operate on local in-memory stores only
+   * No synchronous Convex reads during execution
+   * Processors execute against local stores for maximum performance
+
+3. **Autosave (Throttled):**
+   * All writes to local stores trigger a scheduled autosave
+   * Autosave is throttled to a maximum frequency of once every 30 seconds
+   * Prevents excessive bandwidth usage while ensuring crash recovery
+   * Multiple writes within 30 seconds are batched into a single save
+   * On save, all local store changes are synchronized to Convex
+
+4. **Crash Recovery:**
+   * On restart, load latest state from Convex (last successful autosave)
+   * Reconstruct local stores from Convex data
+   * Resume execution from the last persisted state
+
+**Benefits:**
+* **Performance:** No network latency during execution
+* **Offline-first:** Execution works without continuous connectivity
+* **Bandwidth efficiency:** Throttled saves reduce server load
+* **Consistency:** Local stores provide immediate consistency guarantees
+* **Reliability:** Autosave ensures minimal data loss on crash
+
+**Implementation:**
+* Local stores are implemented as React refs or Zustand stores
+* Autosave uses a 30-second throttle with batching
+* Processors and engine operate exclusively on local stores
+* Convex mutations are called only during restore and throttled autosave
+
 ---
 
 ## 3.8 Convex Database Schema
