@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Authenticated, Unauthenticated } from "convex/react";
 import { SignInButton, UserButton } from "@clerk/nextjs";
 import { SessionsList } from "@/components/SessionsList";
@@ -11,26 +11,12 @@ import { api } from "../convex/_generated/api";
 import { useCreateSession } from "@/lib/stores/sessionStore";
 import Link from "next/link";
 
-const TEMPLATES = [
-  {
-    id: "simple-flow-1",
-    name: "Simple Flow",
-    description: "Basic flow with welcome, input, and greeting",
-    icon: "🎯",
-  },
-  {
-    id: "journal-flow-1",
-    name: "Journal Flow",
-    description: "Daily journal with feeling selection and AI summary",
-    icon: "📝",
-  },
-  {
-    id: "branch-example-1",
-    name: "Branch Example",
-    description: "Conditional branching based on age input",
-    icon: "🌳",
-  },
-];
+interface Template {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+}
 
 export default function Home() {
   const router = useRouter();
@@ -38,13 +24,35 @@ export default function Home() {
   const currentUser = useQuery(api.users.getCurrentUser);
   const createSession = useCreateSession();
   const [isCreating, setIsCreating] = useState(false);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchTemplates = async () => {
+      try {
+        const response = await fetch("/api/templates");
+        if (response.ok) {
+          const data = await response.json();
+          setTemplates(data);
+        } else {
+          console.error("Failed to fetch templates");
+        }
+      } catch (error) {
+        console.error("Error fetching templates:", error);
+      } finally {
+        setTemplatesLoading(false);
+      }
+    };
+
+    fetchTemplates();
+  }, []);
 
   const handleCreateSession = async (templateId: string) => {
     if (!currentUser?._id || !createSession || isCreating) return;
     
     setIsCreating(true);
     try {
-      const template = TEMPLATES.find((t) => t.id === templateId);
+      const template = templates.find((t) => t.id === templateId);
       const newSessionId = await createSession({
         userId: currentUser._id,
         nodeMapId: templateId,
@@ -98,24 +106,34 @@ export default function Home() {
               <h3 className="text-xl font-semibold text-black dark:text-zinc-50 mb-4">
                 Start a New Session
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {TEMPLATES.map((template) => (
-                  <button
-                    key={template.id}
-                    onClick={() => handleCreateSession(template.id)}
-                    disabled={isCreating}
-                    className="p-6 bg-white dark:bg-gray-900 rounded-lg shadow hover:shadow-md transition-all border border-gray-200 dark:border-gray-800 text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <div className="text-4xl mb-2">{template.icon}</div>
-                    <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
-                      {template.name}
-                    </h4>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      {template.description}
-                    </p>
-                  </button>
-                ))}
-              </div>
+              {templatesLoading ? (
+                <div className="text-center py-8 text-gray-600 dark:text-gray-400">
+                  Loading templates...
+                </div>
+              ) : templates.length === 0 ? (
+                <div className="text-center py-8 text-gray-600 dark:text-gray-400">
+                  No templates available
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {templates.map((template) => (
+                    <button
+                      key={template.id}
+                      onClick={() => handleCreateSession(template.id)}
+                      disabled={isCreating}
+                      className="p-6 bg-white dark:bg-gray-900 rounded-lg shadow hover:shadow-md transition-all border border-gray-200 dark:border-gray-800 text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <div className="text-4xl mb-2">{template.icon}</div>
+                      <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
+                        {template.name}
+                      </h4>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        {template.description}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             
             {/* Existing Sessions */}
