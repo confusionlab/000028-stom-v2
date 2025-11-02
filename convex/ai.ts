@@ -15,13 +15,13 @@ export const processAI = action({
     outputSchema: v.optional(v.any()),
   },
   handler: async (ctx, args) => {
-    console.log("[ PIPELINE ] Convex AI action called, model:", args.request.model || "openai/gpt-4o-mini");
+    console.log("[ PIPELINE ] Convex AI action called, model:", args.request.model || "openai/google/gemini-2.5-flash-lite");
     
     // Get the AI model from OpenRouter
     const openrouter = createOpenRouter({
       apiKey: process.env.OPENROUTER_API_KEY,
     });
-    const model = openrouter(args.request.model || "openai/gpt-4o-mini");
+    const model = openrouter(args.request.model || "openai/google/gemini-2.5-flash-lite");
 
     try {
       if (args.outputSchema) {

@@ -17,7 +17,7 @@
       },
       "model": {
         "type": "string",
-        "default": "gpt-4o-mini",
+        "default": "google/gemini-2.5-flash-lite",
         "description": "AI model to use"
       }
     },

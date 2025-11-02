@@ -108,7 +108,7 @@ export class AIProcessor implements AIProcessorInterface {
             "user-prompt": resolvedProps.userPrompt || "",
             "system-prompt-template": resolvedProps.systemPromptTemplate || "process",
             vars: resolvedProps.vars || {},
-            model: resolvedProps.model || "gpt-4o-mini",
+            model: resolvedProps.model || "google/gemini-2.5-flash-lite",
             "write-data-id": writeDataId || undefined,
           },
         },
@@ -186,7 +186,7 @@ export class AIProcessor implements AIProcessorInterface {
         "user-prompt": props.userPrompt || "",
         "system-prompt-template": props.systemPromptTemplate || "process",
         vars: props.vars || {},
-        model: props.model || "gpt-4o-mini",
+        model: props.model || "google/gemini-2.5-flash-lite",
         "write-data-id": node["write-data-id"] || undefined,
       },
     };
