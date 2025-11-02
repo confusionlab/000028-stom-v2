@@ -60,7 +60,15 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
     // For now, we'll resolve props anyway, but in full implementation would wait
     
     // Resolve interpolations in props
-    const resolvedProps = resolveAllInterpolations(node.props, dataMap);
+    let resolvedProps = resolveAllInterpolations(node.props, dataMap);
+
+    // For input nodes, ensure response prop exists (empty string initially)
+    if (node["node-type"] === "input") {
+      resolvedProps = {
+        ...resolvedProps,
+        response: resolvedProps.response ?? "",
+      };
+    }
 
     // Create active block
     const activeBlock: ActiveBlock = {
@@ -84,6 +92,9 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
       this.pendingContinueResolvers.set(nodeInstanceId, resolve);
     });
 
+    // Prepare props for block history (start with resolved props)
+    let finalProps = { ...resolvedProps };
+
     // Handle input node data writing
     if (node["node-type"] === "input" && node["write-data-id"] && this.dataWriter && continueData !== undefined) {
       // Schema reference for input data: component-id@version (defaults to inputDataSchema)
@@ -98,20 +109,25 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
         continueData
       );
       
-      // Update node with absolute data-id (for consistency)
-      // Note: This doesn't modify the authored node, just ensures consistency in processor state
+      // Update response prop to point to the absolute path to the data
+      // The response prop should be an interpolation string pointing to the value field
+      // (inputDataSchema stores data as { value: string })
+      finalProps = {
+        ...finalProps,
+        response: "${" + absoluteDataId + ".value}",
+      };
     }
 
     // Clear active block
     this.onActiveBlockChange?.(null);
 
-    // Add to block history
+    // Add to block history with final props (which includes response path for inputs)
     if (this.blockHistory) {
       await this.blockHistory({
         nodeInstanceId,
         type: node["node-type"],
         component: `${node.component}@${node["component-version"]}`,
-        props: resolvedProps,
+        props: finalProps,
       });
     }
 

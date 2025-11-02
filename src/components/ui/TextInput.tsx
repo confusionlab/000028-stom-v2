@@ -23,8 +23,8 @@ export const TextInput: React.FC<TextInputProps> = ({
 
   const handleSubmit = () => {
     if (value.trim() && onSubmit) {
-      // Submit as object matching inputDataSchema: { response: string }
-      onSubmit({ response: value });
+      // Submit as object matching inputDataSchema: { value: string }
+      onSubmit({ value: value });
     }
   };
 
@@ -34,17 +34,30 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
   };
 
-  if (variant === "snapshot" && response) {
+  // Snapshot mode: display response value (no input field)
+  if (variant === "snapshot") {
+    // Handle response - it should be a string after interpolation resolution
+    // But add safety check in case it's still an object
+    let displayValue = "";
+    if (typeof response === "string") {
+      displayValue = response;
+    } else if (response && typeof response === "object") {
+      // Fallback: if response is an object, try to extract string value
+      const responseObj = response as { value?: string; response?: string; [key: string]: any };
+      displayValue = responseObj.value || responseObj.response || JSON.stringify(response);
+    }
+    
     return (
       <div className="opacity-40 transition-opacity duration-300">
         <p className="text-gray-600 dark:text-gray-400 mb-2">{prompt}</p>
         <p className="text-lg text-gray-800 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-lg">
-          {response}
+          {displayValue}
         </p>
       </div>
     );
   }
 
+  // Active mode: show input field (response prop should be empty string, not displayed)
   return (
     <div
       className="transition-opacity duration-300"

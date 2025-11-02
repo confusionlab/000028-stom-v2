@@ -35,19 +35,41 @@ export function resolveInterpolation(
     };
   }
 
-  // Handle indexed access [N]
-  const indexedMatch = path.match(/^([^\[]+)\[(\d+)\]$/);
+  // Handle indexed access [N] or [N].property
+  const indexedMatch = path.match(/^([^\[]+)\[(\d+)\](?:\.(.+))?$/);
   if (indexedMatch) {
-    const [, dataId, index] = indexedMatch;
+    const [, dataId, index, propertyPath] = indexedMatch;
     const idx = parseInt(index, 10);
     
     if (!Array.isArray(dataValue)) {
       throw new Error(`Data value for ${dataId} is not an array`);
     }
     
+    const item = dataValue[idx];
+    
+    if (propertyPath) {
+      // Access nested property on the array item
+      const propertyParts = propertyPath.split('.');
+      let currentValue = item;
+      let currentPath = `${dataId}[${idx}]`;
+      
+      for (const prop of propertyParts) {
+        if (currentValue === undefined || currentValue === null) {
+          throw new Error(`Cannot access property '${prop}' on undefined/null at path '${currentPath}'`);
+        }
+        currentValue = currentValue[prop];
+        currentPath = `${currentPath}.${prop}`;
+      }
+      
+      return {
+        absolutePath: currentPath,
+        resolvedValue: currentValue,
+      };
+    }
+    
     return {
       absolutePath: `${dataId}[${idx}]`,
-      resolvedValue: dataValue[idx],
+      resolvedValue: item,
     };
   }
 
