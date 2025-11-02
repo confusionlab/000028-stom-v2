@@ -42,8 +42,9 @@ export const getSessionsByUser = query({
     let query = ctx.db.query("sessions").withIndex("userId", (q) => q.eq("userId", args.userId));
     
     if (args.status) {
+      const status = args.status;
       query = ctx.db.query("sessions").withIndex("userId_status", (q) => 
-        q.eq("userId", args.userId).eq("status", args.status)
+        q.eq("userId", args.userId).eq("status", status)
       );
     }
 
