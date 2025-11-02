@@ -109,16 +109,17 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
         continueData
       );
       
-      // Update response prop to point to the absolute path to the data
-      // The response prop should be an interpolation string pointing to the value field
-      // (inputDataSchema stores data as { value: string })
+      // Update response prop with the actual written value (fully resolved, not interpolation string)
+      // For Input nodes, we need to extract the value from the written data
+      // The continueData is in the format { value: string } matching inputDataSchema
+      const writtenValue = continueData.value || continueData;
       finalProps = {
         ...finalProps,
-        response: "${" + absoluteDataId + ".value}",
+        response: writtenValue,
       };
     }
 
-    // Add to block history with final props (which includes response path for inputs)
+    // Add to block history with final props (which includes resolved response value for inputs)
     // Do this BEFORE clearing active block to prevent blank flash
     if (this.blockHistory) {
       await this.blockHistory({

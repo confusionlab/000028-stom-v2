@@ -355,6 +355,8 @@ Note on Page components: The target page must be supplied via component `props` 
 }
 ```
 
+* **Props are fully resolved:** All interpolation references (e.g., `${data-id.field}`) have been resolved to actual values at the time the block was executed. No interpolation syntax remains in the stored props.
+
 ### 3.3 Action History (Append-Only)
 
 ```json
@@ -372,6 +374,8 @@ Note on Page components: The target page must be supplied via component `props` 
   ]
 }
 ```
+
+* **Actions contain fully resolved data:** All interpolation references have been resolved to actual values at the time the action was executed. No interpolation syntax remains in the stored action data.
 * Sorted by timestamp
 * Append-only event log; multiple entries per `node-instance-id` are allowed to represent state transitions
 
@@ -1121,8 +1125,8 @@ const pages = await ctx.db
 ### 8.6 Renderer
 * Full-viewport container (fills vw/vh) with no outer gap. Components own padding and bespoke animations.
 * Composes the timeline from two sources in chronological order, top → bottom (old → new):
-  * Source A: `BlockHistoryStore` (completed blocks) → renders as `snapshot` variant
-  * Source B: `ActiveBlockProcessor` (exactly one current block) → renders as `active` variant or `pending` placeholder
+  * Source A: `BlockHistoryStore` (completed blocks) → renders as `snapshot` variant with fully resolved props
+  * Source B: `ActiveBlockProcessor` (exactly one current block) → renders as `active` variant or `pending` placeholder with fully resolved props
   * New blocks always append to the bottom
 * Conflict resolution & deduping across sources (same `node-instance-id`):
   * If an entry appears in both sources, prefer the `ActiveBlockProcessor` representation while it is not snapshotted
@@ -1163,6 +1167,7 @@ const pages = await ctx.db
   * Processors use `InterpolationHelper` to resolve data dependencies before passing props to Renderer
   * Renderer receives fully resolved props (no interpolation needed) and passes them directly to components
   * Components do not read from storage; no `dataKey`/`dataId` is provided in props
+  * Block History stores the same fully resolved props that were rendered during the active phase, ensuring snapshots are visually identical
   * Standard props include: `variant: 'active' | 'snapshot'`, `shouldAnimate: boolean`, `nodeInstanceId: string`, `indexInTimeline: number`, optional `resumeFocus: boolean`
 * Responsibilities (summary):
   * Instantiates UI components and handles user interactions
@@ -1278,7 +1283,7 @@ Active Block
      a. Renderer may pre-validate for UX feedback (optional, not authoritative).
     b. Using DataWriter, pass along write-data-id and the data object. DataWriter performs authoritative validation against `inputDataSchema`.
     c. DataWriter will convert the relative write-data-id to an absolute path and return it. Overwrite the write-data-id with the absolute. (For what it has inputted/written).
-8. Use `BlockHistoryStore` to add the block schema to the block-history
+8. Use `BlockHistoryStore` to add the block with fully resolved props to the block-history (no interpolation strings remain)
 9. **Call ExecutionEngine:** Update `latest-node-id`, remove `node-instance-id` from `active-instances`, schedule next node (atomic update, then ExecutionEngine invokes NodeFunnel after persistence)
 
 AI Queue (handled by AIProcessor)
@@ -1299,7 +1304,7 @@ AI Queue (handled by AIProcessor)
 11. Wait for response from AIActionStore. When received response, validate the AI output against `capabilities.usesAI.outputSchema` using DataWriter (authoritative validation).
 12. Using DataWriter, pass along write-data-id and the validated data object.
 13. DataWriter will convert the relative write-data-id to an absolute path and return it. Overwrite the write-data-id with the absolute.
-14. Use `ActionHistoryStore` to add a `success` entry with the node schema and action object into the action-history.
+14. Use `ActionHistoryStore` to add a `success` entry with the fully resolved action object into the action-history (no interpolation strings remain).
 15. Remove the action from the queue.
 16. **Call ExecutionEngine:** Update `latest-node-id`, remove `node-instance-id` from `active-instances` (atomic, no next-node scheduling at completion since it was already scheduled at enqueue)
 
@@ -1310,7 +1315,7 @@ Branch
 3. Use `InterpolationHelper` to convert the relative data to absolute (For what it's about to read). The helper function provides the absolute path, and the processor overrides the authored data-id with it for consistency.
 4. Use `InterpolationHelper` to resolve all interpolation references in props, producing fully resolved props for condition evaluation.
 5. Check the condition and find the next node.
-6. Use `ActionHistoryStore` to add the node to action-history
+6. Use `ActionHistoryStore` to add the fully resolved action with condition evaluation results to action-history (no interpolation strings remain)
 7. **Call ExecutionEngine:** Update `latest-node-id`, remove `node-instance-id` from `active-instances`, schedule next node (atomic update, then ExecutionEngine invokes NodeFunnel after persistence)
 
 Page (handled by PageProcessor)
@@ -1329,7 +1334,7 @@ Page (handled by PageProcessor)
 9. Use `InterpolationHelper` to resolve all interpolation references in props and page operation values, producing fully resolved data for page operations.
 10. Mark the node as `processing` and append a `processing` entry to Action History (append-only).
 11. Execute page operations and use `PageStore` to update the page document.
-12. Use `ActionHistoryStore` to add a `success` entry with the node schema and action object into the action-history.
+12. Use `ActionHistoryStore` to add a `success` entry with the fully resolved action object (including all resolved page operation values) into the action-history (no interpolation strings remain).
 13. Remove the action from the queue.
 14. **Call ExecutionEngine:** Update `latest-node-id`, remove `node-instance-id` from `active-instances` (atomic, no next-node scheduling at completion since it was already scheduled at enqueue)
 
