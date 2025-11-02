@@ -145,13 +145,23 @@ export class AIProcessor implements AIProcessorInterface {
     } else {
       // Process immediately
       console.log("[ PIPELINE ] AIProcessor executing immediately:", nodeInstanceId);
+      
       // Schedule next node right away so downstream can proceed; AI will finish asynchronously
       const nextNodeId = node["next-node"];
       if (nextNodeId) {
         await engine.removeActiveInstance(nodeInstanceId);
-        await engine.scheduleNextNode(nextNodeId);
+        // Schedule next node without awaiting - let it run concurrently with AI execution
+        // This allows downstream nodes to proceed while AI processes in background
+        engine.scheduleNextNode(nextNodeId).catch((error) => {
+          console.error("[ PIPELINE ] Error scheduling next node:", error);
+        });
       }
-      await this.executeAI(node, nodeInstanceId, resolvedProps, engine, true);
+      
+      // Execute AI immediately (runs concurrently with next node if scheduled)
+      // Don't await the scheduleNextNode above - we want both to run in parallel
+      this.executeAI(node, nodeInstanceId, resolvedProps, engine, true).catch((error) => {
+        console.error("[ PIPELINE ] Error executing AI:", error);
+      });
     }
   }
 
