@@ -42,28 +42,33 @@ export class PageProcessor implements PageProcessorInterface {
    */
   reconstructQueue(actionHistory: any[]) {
     this.pageQueue.clear();
-    
-    // Find all enqueued or processing Page actions
-    const queueEntries = actionHistory.filter(
-      entry => entry.action?.type === "page" && 
-      (entry.status === "enqueued" || entry.status === "processing")
-    );
-    
-    for (const entry of queueEntries) {
+
+    // Sort and reduce to latest status per qid
+    const pageEntries = actionHistory
+      .filter((e: any) => e.action?.type === "page")
+      .slice()
+      .sort((a: any, b: any) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+    const latestByQid = new Map<string, any>();
+    for (const entry of pageEntries) {
       const qid = entry.qid || entry.action?.["page-id"];
       if (!qid) continue;
-      
+      latestByQid.set(qid, entry);
+    }
+
+    for (const [qid, latest] of latestByQid.entries()) {
+      if (latest.status === "success" || latest.status === "error") {
+        continue;
+      }
       this.pageQueue.set(qid, {
-        "node-instance-id": entry.nodeInstanceId,
-        status: entry.status,
-        "queue-order": entry.queueOrder || 0,
+        "node-instance-id": latest.nodeInstanceId,
+        status: latest.status,
+        "queue-order": latest.queueOrder || 0,
         qid,
-        action: entry.action,
+        action: latest.action,
       });
-      
-      // Update queue order
-      if (entry.queueOrder && entry.queueOrder > this.queueOrder) {
-        this.queueOrder = entry.queueOrder;
+      if (latest.queueOrder && latest.queueOrder > this.queueOrder) {
+        this.queueOrder = latest.queueOrder;
       }
     }
   }

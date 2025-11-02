@@ -394,7 +394,7 @@ export function useSessionExecution(sessionId: SessionId) {
         setManagerReady(false);
       }
     };
-  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, actionHistory]);
+  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState]);
 
   // Poll queue and processor state for observability
   useEffect(() => {

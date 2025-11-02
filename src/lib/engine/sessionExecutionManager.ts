@@ -199,13 +199,25 @@ export class SessionExecutionManager {
   }> {
     const processor = this.aiProcessor as any;
     const queue = processor.aiQueue || new Map();
-    return Array.from(queue.entries()).map(([qid, entry]: [string, any]) => ({
+    const allEntries = Array.from(queue.entries());
+    const filteredEntries = allEntries.map(([qid, entry]: [string, any]) => ({
       qid,
       nodeInstanceId: entry["node-instance-id"],
       status: entry.status,
       queueOrder: entry["queue-order"],
       writeDataId: entry["write-data-id"],
     }));
+    console.log("[ AI QUEUE ] getAIQueueState called:", {
+      processorInstanceId: processor.instanceId,
+      totalQueueSize: allEntries.length,
+      filteredEntries: filteredEntries.length,
+      allEntries: allEntries.map(([qid, entry]: [string, any]) => ({
+        qid,
+        status: entry.status,
+        "node-instance-id": entry["node-instance-id"]
+      }))
+    });
+    return filteredEntries;
   }
 
   /**

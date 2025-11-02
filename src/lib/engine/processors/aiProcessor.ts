@@ -8,6 +8,7 @@ import { nanoid } from "nanoid";
 import { DataWriter } from "../../data/dataWriter";
 
 export class AIProcessor implements AIProcessorInterface {
+  public instanceId: string = nanoid();
   private actionHistory: any;
   private aiAction: any;
   private dataWriter: DataWriter | null = null;
@@ -108,11 +109,19 @@ export class AIProcessor implements AIProcessorInterface {
             "system-prompt-template": resolvedProps.systemPromptTemplate || "process",
             vars: resolvedProps.vars || {},
             model: resolvedProps.model || "gpt-4o-mini",
+            "write-data-id": writeDataId || undefined,
           },
         },
       };
       
       this.aiQueue.set(qid, queueEntry);
+      console.log("[ AI QUEUE ] Added to queue:", {
+        instanceId: this.instanceId,
+        qid,
+        status: "pending",
+        queueSize: this.aiQueue.size,
+        queueEntries: Array.from(this.aiQueue.keys())
+      });
       
       if (this.actionHistory) {
         await this.actionHistory({
@@ -161,6 +170,7 @@ export class AIProcessor implements AIProcessorInterface {
         "system-prompt-template": props.systemPromptTemplate || "process",
         vars: props.vars || {},
         model: props.model || "gpt-4o-mini",
+        "write-data-id": node["write-data-id"] || undefined,
       },
     };
 
@@ -177,6 +187,13 @@ export class AIProcessor implements AIProcessorInterface {
       "node-instance-id": nodeInstanceId,
       status: "processing",
       action,
+    });
+    console.log("[ AI QUEUE ] Set status to processing:", {
+      instanceId: this.instanceId,
+      qid,
+      status: "processing",
+      queueSize: this.aiQueue.size,
+      queueEntries: Array.from(this.aiQueue.keys())
     });
 
     try {
@@ -221,7 +238,20 @@ export class AIProcessor implements AIProcessorInterface {
       }
 
       // Remove from queue and update write-data-id tracking
+      console.log("[ AI QUEUE ] Deleting from queue before remove:", {
+        instanceId: this.instanceId,
+        qid,
+        queueSize: this.aiQueue.size,
+        queueEntries: Array.from(this.aiQueue.keys()),
+        hasEntry: this.aiQueue.has(qid)
+      });
       this.aiQueue.delete(qid);
+      console.log("[ AI QUEUE ] Deleted from queue after remove:", {
+        instanceId: this.instanceId,
+        qid,
+        queueSize: this.aiQueue.size,
+        queueEntries: Array.from(this.aiQueue.keys())
+      });
       if (node["write-data-id"]) {
         const baseDataId = node["write-data-id"].split(/[\[\.]/)[0];
         const writeIds = this.writeDataIdMap.get(baseDataId) || [];
@@ -233,7 +263,7 @@ export class AIProcessor implements AIProcessorInterface {
 
       // Complete node
       await engine.addCompletedNode(nodeInstanceId);
-      await engine.updateLatestNodeId(node.nodeId);
+      await engine.updateLatestNodeId(node["node-id"]);
       await engine.removeActiveInstance(nodeInstanceId);
     } catch (error) {
       // Handle error
@@ -247,7 +277,19 @@ export class AIProcessor implements AIProcessorInterface {
         });
       }
 
+      console.log("[ AI QUEUE ] Deleting from queue on error:", {
+        instanceId: this.instanceId,
+        qid,
+        queueSize: this.aiQueue.size,
+        queueEntries: Array.from(this.aiQueue.keys())
+      });
       this.aiQueue.delete(qid);
+      console.log("[ AI QUEUE ] Deleted from queue after error:", {
+        instanceId: this.instanceId,
+        qid,
+        queueSize: this.aiQueue.size,
+        queueEntries: Array.from(this.aiQueue.keys())
+      });
       await engine.removeActiveInstance(nodeInstanceId);
     }
   }
@@ -292,28 +334,43 @@ export class AIProcessor implements AIProcessorInterface {
    * Reconstruct queue from action history (for crash recovery)
    */
   reconstructQueue(actionHistory: any[]) {
+    console.log("[ AI QUEUE ] reconstructQueue called with history:", actionHistory.length, "entries");
     this.aiQueue.clear();
     this.writeDataIdMap.clear();
-    
-    // Find all enqueued or processing AI actions
-    const queueEntries = actionHistory.filter(
-      entry => entry.action?.type === "ai" && 
-      (entry.status === "enqueued" || entry.status === "processing")
-    );
-    
-    for (const entry of queueEntries) {
+
+    // Sort by timestamp ascending to process in chronological order
+    const aiEntries = actionHistory
+      .filter((e: any) => e.action?.type === "ai")
+      .slice()
+      .sort((a: any, b: any) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+    // Reduce to latest status per qid
+    const latestByQid = new Map<string, any>();
+    for (const entry of aiEntries) {
       const qid = entry.qid || entry.nodeInstanceId;
+      if (!qid) continue;
+      latestByQid.set(qid, entry);
+    }
+
+    // Only reconstruct entries whose latest status is still enqueued/processing
+    let reconstructed = 0;
+    for (const [qid, latest] of latestByQid.entries()) {
+      if (latest.status === "success" || latest.status === "error") {
+        // Skip completed entries
+        continue;
+      }
+      // Enqueued/processing: restore into queue
       this.aiQueue.set(qid, {
-        "node-instance-id": entry.nodeInstanceId,
-        status: entry.status,
-        "queue-order": entry.queueOrder || 0,
-        action: entry.action,
-        "write-data-id": entry.action?.request?.["write-data-id"],
+        "node-instance-id": latest.nodeInstanceId,
+        status: latest.status,
+        "queue-order": latest.queueOrder || 0,
+        action: latest.action,
+        "write-data-id": latest.action?.request?.["write-data-id"],
       });
-      
-      // Track write-data-id
-      if (entry.action?.request?.["write-data-id"]) {
-        const writeDataId = entry.action.request["write-data-id"];
+
+      // Track write-data-id for dependency checks
+      const writeDataId = latest.action?.request?.["write-data-id"];
+      if (writeDataId) {
         const baseDataId = writeDataId.split(/[\[\.]/)[0];
         const writeIds = this.writeDataIdMap.get(baseDataId) || [];
         if (!writeIds.includes(writeDataId)) {
@@ -321,12 +378,19 @@ export class AIProcessor implements AIProcessorInterface {
         }
         this.writeDataIdMap.set(baseDataId, writeIds);
       }
-      
-      // Update queue order
-      if (entry.queueOrder && entry.queueOrder > this.queueOrder) {
-        this.queueOrder = entry.queueOrder;
+
+      // Update queue order watermark
+      if (latest.queueOrder && latest.queueOrder > this.queueOrder) {
+        this.queueOrder = latest.queueOrder;
       }
+      reconstructed++;
     }
+
+    console.log("[ AI QUEUE ] reconstructQueue complete:", {
+      reconstructed,
+      queueSize: this.aiQueue.size,
+      queueEntries: Array.from(this.aiQueue.keys())
+    });
   }
 
   private async processQueuedAction(
