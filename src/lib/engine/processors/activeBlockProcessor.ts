@@ -78,17 +78,20 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
 
     // Handle input node data writing
     if (node["node-type"] === "input" && node["write-data-id"] && this.dataWriter && continueData !== undefined) {
-      // Get schema reference for input data
-      // TODO: Load component registry to get inputDataSchema
+      // Schema reference for input data: component-id@version (defaults to inputDataSchema)
       const schemaRef = `${node.component}@${node["component-version"]}`;
       
       // Write data using DataWriter (authoritative validation)
-      await this.dataWriter.writeData(
+      // DataWriter will resolve schema and validate
+      const absoluteDataId = await this.dataWriter.writeData(
         node["write-data-id"],
         schemaRef,
         nodeInstanceId,
         continueData
       );
+      
+      // Update node with absolute data-id (for consistency)
+      // Note: This doesn't modify the authored node, just ensures consistency in processor state
     }
 
     // Clear active block

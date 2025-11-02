@@ -9,6 +9,7 @@ import { useUpsertPage } from "../stores/pageStore";
 import { useAppendData } from "../stores/dataKVStore";
 import { useExecutionState, useUpdateExecutionState, useCreateExecutionState } from "../stores/executionStateStore";
 import { useAllData } from "../stores/dataKVStore";
+import { useAllComponents } from "../stores/componentRegistryStore";
 import type { NodeMap, ExecutionState, ActiveBlock, NodeInstanceId, SessionId } from "../types";
 
 export function useSessionExecution(sessionId: SessionId) {
@@ -27,6 +28,7 @@ export function useSessionExecution(sessionId: SessionId) {
   const createExecutionState = useCreateExecutionState();
   const persistedExecutionState = useExecutionState(sessionId);
   const allData = useAllData(sessionId);
+  const allComponents = useAllComponents();
 
   // Load node map from execution state snapshot (for resume) or wait for template loading
   useEffect(() => {
@@ -68,8 +70,37 @@ export function useSessionExecution(sessionId: SessionId) {
   useEffect(() => {
     if (!sessionId || sessionId === "new") return;
 
+    // Create schema resolver function
+    const getSchema = async (schemaRef: string): Promise<any | null> => {
+      // Schema ref format: "component-id@version" (defaults to inputDataSchema for inputs)
+      // For AI: "component-id@version:outputSchema"
+      // For Input: "component-id@version" (implies inputDataSchema)
+      
+      if (!allComponents) return null;
+      
+      const parts = schemaRef.split(":");
+      const componentKey = parts[0];
+      const schemaType = parts[1]; // "outputSchema" or undefined
+      
+      // Find component in registry
+      const component = allComponents.find(
+        (c) => c.componentKey === componentKey
+      );
+      
+      if (!component) return null;
+      
+      // Extract schema type if specified
+      if (schemaType === "outputSchema") {
+        return component.capabilities?.usesAI?.outputSchema || null;
+      }
+      
+      // Default to inputDataSchema for input nodes
+      return component.inputDataSchema || null;
+    };
+
     const hooks = {
       getDataMap: () => dataMap,
+      getSchema,
       appendBlockHistory: async (params: {
         nodeInstanceId: NodeInstanceId;
         type: "display" | "input";
@@ -178,7 +209,7 @@ export function useSessionExecution(sessionId: SessionId) {
     return () => {
       managerRef.current = null;
     };
-  }, [sessionId, nodeMap, persistedExecutionState, createExecutionState, dataMap]);
+  }, [sessionId, nodeMap, persistedExecutionState, createExecutionState, dataMap, allComponents]);
 
   const handleContinue = useCallback(async (nodeInstanceId: NodeInstanceId, data?: any) => {
     if (managerRef.current) {

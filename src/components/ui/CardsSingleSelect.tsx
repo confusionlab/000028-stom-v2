@@ -16,7 +16,7 @@ export interface CardsSingleSelectProps {
   nodeInstanceId: string;
   indexInTimeline: number;
   selected?: string;
-  onSubmit?: (selectedId: string) => void;
+  onSubmit?: (data: any) => void;
 }
 
 export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
@@ -35,7 +35,8 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
 
   const handleSubmit = () => {
     if (localSelected && onSubmit) {
-      onSubmit(localSelected);
+      // Submit as object matching inputDataSchema: { selected: string }
+      onSubmit({ selected: localSelected });
     }
   };
 

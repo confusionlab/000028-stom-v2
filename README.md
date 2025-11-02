@@ -29,22 +29,26 @@ This project implements a complex runtime system for executing node-based workfl
 ### Frontend (`/src/lib`)
 - `types.ts` - Core TypeScript type definitions
 - `engine/` - Execution engine and processors
-  - `executionEngine.ts` - Core execution orchestrator
+  - `executionEngine.ts` - Core execution orchestrator with state management
   - `nodeFunnel.ts` - Node routing and instance generation
+  - `sessionExecutionManager.ts` - Coordinates engine, processors, and active block state
+  - `useSessionExecution.ts` - React hook for session execution management
   - `processors/` - Node type processors (ActiveBlock, AI, Page, Branch)
-- `stores/` - Convex reactive stores (all stores implemented)
+- `stores/` - Convex reactive stores (all 9 stores implemented)
 - `data/` - Data handling utilities
-  - `dataWriter.ts` - Data validation and storage (partial)
+  - `dataWriter.ts` - Data validation (ajv) and storage with relative/absolute path conversion
   - `interpolationHelper.ts` - Interpolation resolution (complete)
+- `renderer/` - UI rendering
+  - `renderer.tsx` - Timeline composition, pending/active/snapshot states, scrolling, opacity
 - `components/` - UI components
   - `ComponentMapper.tsx` - Component routing
-  - `ui/` - Base UI components (TextSimple, TextHeading, TextInput, CardsSingleSelect)
+  - `ui/` - Base UI components (TextSimple, TextHeading, TextInput, CardsSingleSelect, CardsMultiSelect)
   - `registry/` - Component registry JSON definitions
 
 ### Next.js App (`/app`)
 - `layout.tsx` - Root layout with auth providers
 - `page.tsx` - Home page with session list
-- `sessions/[id]/page.tsx` - Session page (basic implementation)
+- `sessions/[id]/page.tsx` - Session page with full execution integration
 
 ### Templates (`/src/templates`)
 - `simple-flow.json` - Simple flow template
@@ -60,87 +64,78 @@ This project implements a complex runtime system for executing node-based workfl
    - Clerk authentication integration
 
 2. **Core Engine Architecture**
-   - ExecutionEngine class structure
+   - ExecutionEngine with full state management and persistence
    - NodeFunnel routing logic
    - All 4 processor classes (ActiveBlockProcessor, AIProcessor, PageProcessor, BranchProcessor)
-   - Processor type interfaces
+   - SessionExecutionManager coordinating execution flow
+   - useSessionExecution React hook for session management
 
 3. **Data Layer**
    - All Convex stores implemented (9 stores)
    - InterpolationHelper (complete with relative/absolute path conversion)
-   - DataWriter class structure (missing schema validation)
+   - DataWriter with ajv schema validation and relative/absolute path conversion
+   - Component registry access for schema resolution
 
-4. **UI Components (Basic)**
-   - TextSimple, TextHeading, TextInput, CardsSingleSelect components
+4. **UI Components**
+   - TextSimple, TextHeading, TextInput, CardsSingleSelect, CardsMultiSelect components
    - ComponentMapper for component routing
+   - All components integrated with continue() flow
+   - Keyboard shortcuts (Enter, Cmd/Ctrl+Enter)
    - Component registry JSON files (8 components)
 
-5. **Templates**
-   - 3 template JSON files with node-map definitions
+5. **Renderer** (Spec 8.6)
+   - Full Renderer component with timeline composition
+   - Pending/active/snapshot state management
+   - Scrolling, focus, and animation policies
+   - Opacity transitions with hysteresis
+   - Keyboard shortcuts support
 
-6. **Pages**
+6. **Execution Flow Integration**
+   - ExecutionEngine fully wired to session page
+   - Active block state management via callbacks
+   - Processors connected to stores with data access
+   - State persistence to Convex
+   - Session resume from execution state snapshot
+
+7. **Templates & Sessions**
+   - 3 template JSON files with node-map definitions
+   - Node map snapshot on session creation (immutable)
+   - Proper template loading vs snapshot restoration
+
+8. **Pages**
    - Home page with session list
-   - Session page basic structure (displays history)
+   - Session page with full execution integration
 
 ### 🚧 Partially Implemented
-1. **Processors** - Basic structure exists but missing:
-   - Full queue management (AI Queue, Page Queue)
-   - Reactive waiting for data dependencies
-   - Per-resource FIFO serialization
-   - Complete queue order handling
-   - Data dependency resolution
+1. **Queue Management** - Basic implementation exists but missing:
+   - Reactive waiting for data dependencies (currently basic queue check)
+   - Full per-resource FIFO serialization logic
+   - Queue reconstruction from Action History on crash recovery
+   - Reactive data dependency resolution in ActiveBlockProcessor
 
-2. **ExecutionEngine Integration**
-   - ExecutionEngine exists but not connected to session page
-   - State persistence callbacks incomplete
-   - Crash recovery not implemented
+2. **Schema Validation**
+   - ajv integration complete in DataWriter
+   - Component registry schema resolution implemented
+   - Schema validation is optional (gracefully handles missing schemas)
 
-3. **ActiveBlockProcessor**
-   - Missing `continue()` mechanism
-   - No active block state tracking
-   - Data writing flow incomplete
-
-4. **DataWriter**
-   - Missing schema validation (ajv integration)
-   - Relative to absolute path conversion incomplete
-
-5. **Session Page**
-   - Displays block history but doesn't run ExecutionEngine
-   - No active block rendering
-   - No execution flow integration
-
-6. **Components**
-   - Missing CardsMultiSelect component
-   - Components don't integrate with processor continue() flow
+3. **Error Handling**
+   - Basic error logging implemented
+   - Full error recovery and user feedback not complete
+   - Error states in execution state tracked but UI feedback limited
 
 ### ❌ Not Implemented
-1. **Renderer** (Spec 8.6)
-   - No Renderer component
-   - Missing timeline composition (BlockHistory + ActiveBlock)
-   - No pending/active/snapshot state management
-   - No scrolling, focus, animation policies
-   - No opacity transitions
-   - No keyboard shortcuts (Enter, Cmd/Ctrl+Enter)
+1. **Crash Recovery (Advanced)**
+   - Queue reconstruction from Action History (basic structure exists)
+   - Full state recovery and queue resume logic
 
-2. **Execution Flow Integration**
-   - ExecutionEngine not wired to session page
-   - No active block state management
-   - Processors don't fully connect to stores
-   - Missing queue reactive waiting
-
-3. **Crash Recovery**
-   - Queue reconstruction from Action History
-   - State recovery on session resume
-
-4. **Development Tools**
-   - Observability tool (keyboard shortcut, panels for node map, history, data KV)
+2. **Development Tools**
+   - Observability tool (keyboard shortcut `1`, panels for node map, history, data KV)
    - Node Map Editor (`/editor` route with ReactFlow)
 
-5. **Advanced Features**
-   - Draft.js integration for rich text input
-   - Schema validation with ajv
-   - Component registry runtime resolution
-   - Node map snapshot on session creation
+3. **Advanced Features**
+   - Draft.js integration for rich text input (components use basic textarea)
+   - Full reactive queue waiting (processors have queue but not fully reactive)
+   - Advanced error recovery UI
 
 ## Getting Started
 

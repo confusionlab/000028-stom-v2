@@ -65,8 +65,11 @@ export class SessionExecutionManager {
     this.sessionId = sessionId;
     this.callbacks = callbacks;
     
-    // Create DataWriter
-    this.dataWriter = new DataWriter(sessionId, hooks.appendData);
+    // Create DataWriter with schema and data map access
+    this.dataWriter = new DataWriter(sessionId, hooks.appendData, {
+      getSchema: hooks.getSchema,
+      getDataMap: hooks.getDataMap,
+    });
 
     // Create processors
     this.activeBlockProcessor = new ActiveBlockProcessor(hooks.appendBlockHistory, hooks.getDataMap);

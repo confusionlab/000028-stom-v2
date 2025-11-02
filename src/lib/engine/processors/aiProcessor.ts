@@ -141,9 +141,11 @@ export class AIProcessor implements AIProcessorInterface {
       // Validate and write data
       if (node["write-data-id"] && this.dataWriter) {
         const writeData = outputSchema ? response.json : response.rawText;
+        // Schema reference for AI output: component-id@version:outputSchema
+        const schemaRef = `${node.component}@${node["component-version"]}:outputSchema`;
         await this.dataWriter.writeData(
           node["write-data-id"],
-          "component-output",
+          schemaRef,
           nodeInstanceId,
           writeData
         );

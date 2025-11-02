@@ -5,6 +5,7 @@ import { TextSimple } from "./ui/TextSimple";
 import { TextHeading } from "./ui/TextHeading";
 import { TextInput } from "./ui/TextInput";
 import { CardsSingleSelect } from "./ui/CardsSingleSelect";
+import { CardsMultiSelect } from "./ui/CardsMultiSelect";
 
 export interface ComponentProps {
   componentKey: string;
@@ -36,6 +37,9 @@ export const ComponentMapper: React.FC<ComponentProps> = (componentProps) => {
 
     case "cards-single-select":
       return <CardsSingleSelect {...componentPropsData} {...rest} />;
+
+    case "cards-multi-select":
+      return <CardsMultiSelect {...componentPropsData} {...rest} />;
 
     default:
       return (

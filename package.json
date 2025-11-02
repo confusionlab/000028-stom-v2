@@ -12,6 +12,7 @@
     "@ai-sdk/openai": "^2.0.59",
     "@clerk/nextjs": "^6.34.1",
     "ai": "^5.0.86",
+    "ajv-formats": "^3.0.1",
     "convex": "^1.28.0",
     "date-fns": "^4.1.0",
     "nanoid": "^5.1.6",

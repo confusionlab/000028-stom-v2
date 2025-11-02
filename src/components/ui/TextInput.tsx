@@ -9,7 +9,7 @@ export interface TextInputProps {
   shouldAnimate?: boolean;
   nodeInstanceId: string;
   indexInTimeline: number;
-  onSubmit?: (value: string) => void;
+  onSubmit?: (data: any) => void;
 }
 
 export const TextInput: React.FC<TextInputProps> = ({
@@ -23,7 +23,8 @@ export const TextInput: React.FC<TextInputProps> = ({
 
   const handleSubmit = () => {
     if (value.trim() && onSubmit) {
-      onSubmit(value);
+      // Submit as object matching inputDataSchema: { response: string }
+      onSubmit({ response: value });
     }
   };
 
