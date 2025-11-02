@@ -56,7 +56,10 @@
           }
         ]
       },
-      "next-node": "node-try-again",
+      "routes": [
+        { "when": { "result": true }, "to": "node-try-again" },
+        { "when": { "result": false }, "to": "node-success" }
+      ],
       "metadata": {
         "label": "Check if negative"
       }

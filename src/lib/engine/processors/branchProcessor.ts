@@ -1,7 +1,7 @@
 import type { NodeObject, NodeInstanceId } from "../../types";
 import type { ExecutionEngine } from "../executionEngine";
 import type { BranchProcessor as BranchProcessorInterface } from "../types";
-import { resolveAllInterpolations } from "../../data/interpolationHelper";
+import { resolveAllInterpolations, resolveInterpolation } from "../../data/interpolationHelper";
 import { useAppendActionHistory } from "../../stores/actionHistoryStore";
 
 export class BranchProcessor implements BranchProcessorInterface {
@@ -90,7 +90,7 @@ export class BranchProcessor implements BranchProcessorInterface {
 
     // Complete node
     await engine.addCompletedNode(nodeInstanceId);
-    await engine.updateLatestNodeId(node.nodeId);
+    await engine.updateLatestNodeId(node["node-id"]);
     await engine.removeActiveInstance(nodeInstanceId);
 
     if (nextNodeId) {
@@ -141,17 +141,52 @@ export class BranchProcessor implements BranchProcessorInterface {
     if (value.var) {
       // Variable reference - need to resolve from dataMap
       const varPath = value.var;
-      // For now, just return the path
-      return dataMap.get(varPath);
+      
+      // Extract base data-id from path (before .last, .first, [, or nested property)
+      const baseMatch = varPath.match(/^([^\[]+)/);
+      if (!baseMatch) {
+        return undefined;
+      }
+      
+      const baseDataId = baseMatch[1].split('.')[0]; // Get base data-id before any dots
+      const dataValue = dataMap.get(baseDataId);
+      
+      if (dataValue === undefined) {
+        return undefined;
+      }
+      
+      // Use interpolation helper to resolve paths like "sentiment.last.selected"
+      const interpolation = `\${${varPath}}`;
+      try {
+        const result = resolveInterpolation(interpolation, dataValue);
+        return result.resolvedValue;
+      } catch (error) {
+        // If interpolation fails, return undefined
+        return undefined;
+      }
     } else if (value.const !== undefined) {
       return value.const;
     }
     return undefined;
   }
 
-  private determineNextNode(node: NodeObject, conditionResult: any): string | undefined {
-    // In full implementation, would check routes
-    // For now, just use next-node
+  private determineNextNode(node: NodeObject, conditionResult: boolean): string | undefined {
+    // Check if node has routes property for conditional routing
+    const routes = (node as any)["routes"];
+    if (routes && Array.isArray(routes)) {
+      // Find a matching route based on condition result
+      for (const route of routes) {
+        const when = route.when;
+        // Check if route has a result matcher
+        if (when && when.result !== undefined) {
+          if (conditionResult === when.result) {
+            return route.to;
+          }
+        }
+      }
+    }
+    
+    // Fall back to next-node
     return node["next-node"];
   }
 }
