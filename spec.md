@@ -995,6 +995,15 @@ const pages = await ctx.db
 
 * Interpolation reads data from Data KV only.
 
+* **Interpolation Design Principle:**
+  * Interpolation happens **ONLY ONCE** per processor execution, **AFTER** checking that all required data is ready
+  * Processors first extract data-ids from interpolation patterns (using `extractDataIds` helper)
+  * Processors check if any required data-ids are pending/processing in AI/Page queues
+  * Processors **wait** (poll) until all dependencies are ready
+  * Only then do processors call `resolveAllInterpolations` to convert all `${data-id}` patterns to actual values
+  * The resolved props/data are then stored in history and passed to components/renderer
+  * **No interpolation should occur in Renderer** - all props are already fully resolved by processors
+
 * Syntax (zero-based indexing):
   * `${data-id}` → entire array
   * `${data-id[0]}` → first element (index 0)
@@ -1133,14 +1142,11 @@ const pages = await ctx.db
   * Once the processor completes and the history entry exists, render only the `snapshot` from history
   * Guarantee exactly one `active` at any time (enforced by `ActiveBlockProcessor`)
 * Derived status model (v1):
-  * `pending` | `active` | `snapshotted`
+  * `active` | `snapshotted`
   * Status is not persisted; it is derived by the renderer from the source:
     * From `BlockHistoryStore` → implicitly `snapshotted`
-    * From `ActiveBlockProcessor` → `pending` until data ready, then `active`
-* Pending handling (ellipsis):
-  * While the active block is `pending`, render a three-dots placeholder positioned immediately below the history list (where the active block will appear)
-  * Do not mount the component yet; do not auto-scroll while pending
-  * When status changes to `active`, mount the component and proceed with scroll/focus rules
+    * From `ActiveBlockProcessor` → always `active` (processor waits for data dependencies internally before emitting)
+* Note: Processors handle pending data dependencies internally via polling; renderer never sees pending blocks
 * Animation policy (v1):
   * Renderer decides `shouldAnimate`; components implement the animation
   * Newly mounted active blocks: `shouldAnimate = true`
@@ -1310,13 +1316,11 @@ AI Queue (handled by AIProcessor)
 
 Branch
 0. Receive node schema of Branch
-1. Check the `props` and see if there's any data interpolation (read). 
-2. If so, check if AI Process Queue has that data-id pending or processing. If so, WAIT until they are gone from queue.
-3. Use `InterpolationHelper` to convert the relative data to absolute (For what it's about to read). The helper function provides the absolute path, and the processor overrides the authored data-id with it for consistency.
-4. Use `InterpolationHelper` to resolve all interpolation references in props, producing fully resolved props for condition evaluation.
-5. Check the condition and find the next node.
-6. Use `ActionHistoryStore` to add the fully resolved action with condition evaluation results to action-history (no interpolation strings remain)
-7. **Call ExecutionEngine:** Update `latest-node-id`, remove `node-instance-id` from `active-instances`, schedule next node (atomic update, then ExecutionEngine invokes NodeFunnel after persistence)
+1. Extract data-ids from `branch-condition` (variable references like `{ var: "data-id" }`) using `extractDataIds` helper
+2. Check if AI Process Queue has any of those data-ids pending or processing. If so, WAIT (poll) until they are gone from queue
+3. Get data map and evaluate the branch condition directly using data values (no prop interpolation needed for branch conditions)
+4. Use `ActionHistoryStore` to add the fully resolved action with condition evaluation results to action-history
+5. **Call ExecutionEngine:** Update `latest-node-id`, remove `node-instance-id` from `active-instances`, schedule next node (atomic update, then ExecutionEngine invokes NodeFunnel after persistence)
 
 Page (handled by PageProcessor)
 0. Receive node schema of Page.

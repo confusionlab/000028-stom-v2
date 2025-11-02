@@ -3,8 +3,6 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { ComponentMapper } from "@/components/ComponentMapper";
 import type { BlockHistoryEntry, ActiveBlock, NodeInstanceId } from "../types";
-import { useAllData } from "../stores/dataKVStore";
-import { resolveAllInterpolations } from "../data/interpolationHelper";
 
 export interface RendererProps {
   sessionId: string;
@@ -32,22 +30,6 @@ export const Renderer: React.FC<RendererProps> = ({
   const [shouldAnimate, setShouldAnimate] = useState(true);
   const [userScrolling, setUserScrolling] = useState(false);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  
-  // Get all data for interpolation resolution
-  const allData = useAllData(sessionId);
-  
-  // Build data map for interpolation
-  const dataMap = useMemo(() => {
-    if (!allData) return new Map<string, any[]>();
-    
-    const map = new Map<string, any[]>();
-    allData.forEach((dataKV) => {
-      // Convert instances array to the format expected by interpolation
-      const instances = dataKV.instances.map(inst => inst.data);
-      map.set(dataKV.dataId, instances);
-    });
-    return map;
-  }, [allData]);
 
   // Combine block history and active block into timeline
   const timeline = useMemo(() => {
@@ -214,13 +196,12 @@ export const Renderer: React.FC<RendererProps> = ({
           {timeline
             .filter((entry) => entry.variant === "snapshot")
             .map((entry) => {
-              // Resolve interpolations in snapshot props (e.g., response prop containing data path)
-              const resolvedProps = resolveAllInterpolations(entry.props, dataMap);
+              // Props are already fully resolved when stored in BlockHistory by ActiveBlockProcessor
               return (
                 <ComponentMapper
                   key={entry.nodeInstanceId}
                   componentKey={entry.componentKey}
-                  props={resolvedProps}
+                  props={entry.props}
                   variant="snapshot"
                   nodeInstanceId={entry.nodeInstanceId}
                   indexInTimeline={entry.index}

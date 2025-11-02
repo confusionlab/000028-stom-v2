@@ -79,11 +79,14 @@ export class SessionExecutionManager {
     this.aiProcessor.setDataWriter(this.dataWriter);
 
     this.pageProcessor = new PageProcessor(hooks.appendActionHistory, hooks.upsertPage, hooks.getDataMap);
+    
+    this.branchProcessor = new BranchProcessor(hooks.appendActionHistory, hooks.getDataMap);
+    
     // Set cross-processor references for dependency checking
+    this.activeBlockProcessor.setAIProcessorRef(this.aiProcessor);
+    this.branchProcessor.setAIProcessorRef(this.aiProcessor);
     this.pageProcessor.setAIProcessorRef(this.aiProcessor);
     this.aiProcessor.setPageProcessorRef(this.pageProcessor);
-
-    this.branchProcessor = new BranchProcessor(hooks.appendActionHistory, hooks.getDataMap);
 
     // Create ExecutionEngine with callbacks
     this.executionEngine = new ExecutionEngine({

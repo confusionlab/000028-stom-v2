@@ -12,6 +12,7 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
   private onContinueCallback?: (nodeInstanceId: NodeInstanceId, data?: any) => void;
   private onActiveBlockChange?: (activeBlock: ActiveBlock | null) => void;
   private pendingContinueResolvers: Map<NodeInstanceId, (data?: any) => void> = new Map();
+  private aiProcessorRef: any = null; // Reference to AI processor for dependency checking
 
   constructor(blockHistoryHook: any, getDataMap: () => Map<string, any[]>) {
     this.blockHistory = blockHistoryHook;
@@ -20,6 +21,10 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
 
   setDataWriter(dataWriter: DataWriter) {
     this.dataWriter = dataWriter;
+  }
+
+  setAIProcessorRef(aiProcessor: any) {
+    this.aiProcessorRef = aiProcessor;
   }
 
   setOnContinueCallback(callback: (nodeInstanceId: NodeInstanceId, data?: any) => void) {
@@ -42,24 +47,47 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
   }
 
   async process(node: NodeObject, nodeInstanceId: NodeInstanceId, engine: ExecutionEngine): Promise<void> {
-    // Resolve data dependencies
     const nodeMap = engine.getNodeMap();
     if (!nodeMap) {
       throw new Error("Node map not available");
     }
 
-    // Get all data KV entries for the session
-    const dataMap = this.getDataMap();
-
     // Extract data dependencies from interpolation BEFORE resolution
     const { extractDataIds } = await import("../../data/dataDependencyHelper");
     const requiredDataIds = extractDataIds(node.props);
     
-    // Check if any required data-ids are pending/processing
-    // Need to wait for dependencies before rendering (spec 8.6 says data arrival ordering)
-    // For now, we'll resolve props anyway, but in full implementation would wait
+    // Check if any required data-ids are pending/processing in queues
+    // Wait reactively until all dependencies are ready (data arrival ordering per spec 8.6)
+    let isBlockedByDependency = false;
+    for (const dataId of requiredDataIds) {
+      if (this.aiProcessorRef?.isDataIdPending?.(dataId)) {
+        isBlockedByDependency = true;
+        break;
+      }
+    }
     
-    // Resolve interpolations in props
+    // Poll until all dependencies are ready
+    if (isBlockedByDependency) {
+      while (true) {
+        let allReady = true;
+        for (const dataId of requiredDataIds) {
+          if (this.aiProcessorRef?.isDataIdPending?.(dataId)) {
+            allReady = false;
+            break;
+          }
+        }
+        
+        if (allReady) {
+          break;
+        }
+        
+        // Wait 100ms before checking again
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    }
+    
+    // NOW resolve interpolations in props (all dependencies are ready)
+    const dataMap = this.getDataMap();
     let resolvedProps = resolveAllInterpolations(node.props, dataMap);
 
     // For input nodes, ensure response prop exists (empty string initially)
@@ -70,21 +98,17 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
       };
     }
 
-    // Create active block
+    // Create active block with fully resolved props
     const activeBlock: ActiveBlock = {
       "node-instance-id": nodeInstanceId,
-      status: "pending",
+      status: "active",
       ui: {
         component: `${node.component}@${node["component-version"]}`,
         props: resolvedProps,
       },
     };
 
-    // Notify active block change
-    this.onActiveBlockChange?.(activeBlock);
-
-    // Mark as active
-    activeBlock.status = "active";
+    // Notify active block change (no pending status for active blocks - only snapshots show pending)
     this.onActiveBlockChange?.(activeBlock);
 
     // Wait for continue() to be called

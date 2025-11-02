@@ -24,6 +24,10 @@ export function extractDataIds(data: any): Set<string> {
     } else if (Array.isArray(value)) {
       value.forEach(extractFromValue);
     } else if (value && typeof value === 'object') {
+      // Check for branch condition variable references: { var: "data-id" }
+      if (value.var && typeof value.var === 'string') {
+        dataIds.add(value.var);
+      }
       Object.values(value).forEach(extractFromValue);
     }
   }

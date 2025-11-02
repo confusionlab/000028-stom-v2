@@ -7,10 +7,15 @@ import { useAppendActionHistory } from "../../stores/actionHistoryStore";
 export class BranchProcessor implements BranchProcessorInterface {
   private actionHistory: any;
   private getDataMap: () => Map<string, any[]>;
+  private aiProcessorRef: any = null; // Reference to AI processor for dependency checking
 
   constructor(actionHistoryHook: any, getDataMap: () => Map<string, any[]>) {
     this.actionHistory = actionHistoryHook;
     this.getDataMap = getDataMap;
+  }
+
+  setAIProcessorRef(aiProcessor: any) {
+    this.aiProcessorRef = aiProcessor;
   }
 
   async process(node: NodeObject, nodeInstanceId: NodeInstanceId, engine: ExecutionEngine): Promise<void> {
@@ -19,17 +24,51 @@ export class BranchProcessor implements BranchProcessorInterface {
       throw new Error("Node map not available");
     }
 
-    // Get all data KV entries for the session
-    const dataMap = this.getDataMap();
-
-    // Resolve interpolations in props
-    const resolvedProps = resolveAllInterpolations(node.props, dataMap);
-
     // Evaluate branch condition
     const condition = node["branch-condition"];
     if (!condition) {
       throw new Error("Branch node missing branch-condition");
     }
+
+    // Extract data dependencies from branch-condition BEFORE resolution
+    const { extractDataIds } = await import("../../data/dataDependencyHelper");
+    const requiredDataIds = extractDataIds(condition);
+    
+    // Check if any required data-ids are pending/processing in queues
+    // Wait reactively until all dependencies are ready
+    let isBlockedByDependency = false;
+    for (const dataId of requiredDataIds) {
+      if (this.aiProcessorRef?.isDataIdPending?.(dataId)) {
+        isBlockedByDependency = true;
+        break;
+      }
+    }
+    
+    // Poll until all dependencies are ready
+    if (isBlockedByDependency) {
+      while (true) {
+        let allReady = true;
+        for (const dataId of requiredDataIds) {
+          if (this.aiProcessorRef?.isDataIdPending?.(dataId)) {
+            allReady = false;
+            break;
+          }
+        }
+        
+        if (allReady) {
+          break;
+        }
+        
+        // Wait 100ms before checking again
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    }
+    
+    // NOW get data map and evaluate condition (all dependencies are ready)
+    const dataMap = this.getDataMap();
+
+    // Resolve interpolations in props (if any)
+    const resolvedProps = resolveAllInterpolations(node.props, dataMap);
 
     const result = this.evaluateCondition(condition, dataMap);
 
