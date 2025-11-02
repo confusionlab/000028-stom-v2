@@ -11,6 +11,16 @@ import { ObservabilityTool } from "@/components/dev/ObservabilityTool";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { NodeMap } from "@/lib/types";
+import simpleFlow from "@/templates/simple-flow.json";
+import journalFlow from "@/templates/journal-flow.json";
+import branchExample from "@/templates/branch-example.json";
+
+// Template mapping - static imports so webpack can bundle them
+const templateMap: Record<string, NodeMap> = {
+  "simple-flow-1": simpleFlow as NodeMap,
+  "journal-flow-1": journalFlow as NodeMap,
+  "branch-example-1": branchExample as NodeMap,
+};
 
 export default function SessionPage() {
   const params = useParams();
@@ -85,21 +95,12 @@ export default function SessionPage() {
     if (!session?.nodeMapId) return;
     
     // Load template for new sessions (when execution state doesn't exist yet)
-    let templatePath = "@/templates/simple-flow.json";
-    if (session.nodeMapId === "simple-flow-1") {
-      templatePath = "@/templates/simple-flow.json";
-    } else if (session.nodeMapId === "journal-flow-1") {
-      templatePath = "@/templates/journal-flow.json";
-    } else if (session.nodeMapId === "branch-example-1") {
-      templatePath = "@/templates/branch-example.json";
+    const template = templateMap[session.nodeMapId];
+    if (template) {
+      setNodeMapFromTemplate(template);
+    } else {
+      console.error(`Template not found for nodeMapId: ${session.nodeMapId}`);
     }
-
-    import(templatePath)
-      .then((mod) => {
-        // Set node map for new session creation
-        setNodeMapFromTemplate(mod.default);
-      })
-      .catch(console.error);
   }, [session?.nodeMapId, setNodeMapFromTemplate]);
   
 

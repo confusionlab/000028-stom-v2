@@ -1,0 +1,96 @@
+{
+  "node-map-id": "loop-demo-1",
+  "first-node": "node-intro",
+  "nodes": {
+    "node-intro": {
+      "node-id": "node-intro",
+      "node-type": "display",
+      "component": "text-heading",
+      "component-version": "1.0.0",
+      "props": {
+        "smallText": "Loop Demo",
+        "heading": "Tell me about your feelings!"
+      },
+      "next-node": "node-input",
+      "metadata": {
+        "label": "Introduction"
+      }
+    },
+    "node-input": {
+      "node-id": "node-input",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's on your mind? (Tell me something positive or negative)"
+      },
+      "write-data-id": "thought",
+      "next-node": "node-classify"
+    },
+    "node-classify": {
+      "node-id": "node-classify",
+      "node-type": "ai",
+      "component": "ai-select",
+      "component-version": "1.0.0",
+      "props": {
+        "userPrompt": "Classify the sentiment of this thought as positive or negative: ${thought.last.value}",
+        "systemPromptTemplate": "ai-select",
+        "options": ["positive", "negative"],
+        "model": "gpt-4o-mini"
+      },
+      "write-data-id": "sentiment",
+      "next-node": "node-branch"
+    },
+    "node-branch": {
+      "node-id": "node-branch",
+      "node-type": "branch",
+      "component": "branch",
+      "component-version": "1.0.0",
+      "branch-condition": {
+        "op": "and",
+        "args": [
+          {
+            "left": { "var": "sentiment.last.selected" },
+            "cmp": "==",
+            "right": { "const": "negative" }
+          }
+        ]
+      },
+      "next-node": "node-try-again",
+      "metadata": {
+        "label": "Check if negative"
+      }
+    },
+    "node-try-again": {
+      "node-id": "node-try-again",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "That sounded negative. Let's try something more positive!"
+      },
+      "next-node": "node-input",
+      "metadata": {
+        "label": "Loop back to input"
+      }
+    },
+    "node-success": {
+      "node-id": "node-success",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "Great! That's a positive thought. Keep up the good mindset! 🎉"
+      },
+      "metadata": {
+        "label": "Success message"
+      }
+    }
+  },
+  "metadata": {
+    "title": "Loop Demo",
+    "version": "1.0.0",
+    "createdAt": "2024-01-01T00:00:00.000Z"
+  }
+}
+
