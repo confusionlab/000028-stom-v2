@@ -47,8 +47,9 @@ This project implements a complex runtime system for executing node-based workfl
 
 ### Next.js App (`/app`)
 - `layout.tsx` - Root layout with auth providers
-- `page.tsx` - Home page with session list
+- `page.tsx` - Home page with template selector and session list
 - `sessions/[id]/page.tsx` - Session page with full execution integration
+- `editor/page.tsx` - Node Map Editor (development only)
 
 ### Templates (`/src/templates`)
 - `simple-flow.json` - Simple flow template
@@ -106,7 +107,7 @@ This project implements a complex runtime system for executing node-based workfl
    - Proper template loading vs snapshot restoration
 
 8. **Pages**
-   - Home page with session list
+   - Home page with template selector and session list
    - Session page with full execution integration
 
 9. **Development Tools**
@@ -114,6 +115,12 @@ This project implements a complex runtime system for executing node-based workfl
    - Node Map, Block History, Action History, and Data KV panels
    - Real-time reactive updates from Convex
    - Development-mode only (disabled in production)
+   - Node Map Editor (`/editor` route with ReactFlow)
+     - Visual node-based editor with drag-and-drop
+     - Template loading from `src/templates/`
+     - Connection management for flow relationships
+     - JSON export functionality
+     - Development-only route (production disabled)
 
 ### 🚧 Partially Implemented
 1. **Error Handling**
@@ -137,10 +144,7 @@ This project implements a complex runtime system for executing node-based workfl
    - Filterable and expandable views for detailed inspection
 
 ### ❌ Not Implemented
-1. **Development Tools (Remaining)**
-   - Node Map Editor (`/editor` route with ReactFlow)
-
-2. **Advanced Features**
+1. **Advanced Features**
    - Draft.js integration for rich text input (components use basic textarea)
    - Advanced error recovery UI
    - Enhanced queue resume logic (basic reconstruction works, advanced scenarios need refinement)

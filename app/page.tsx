@@ -1,12 +1,67 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Authenticated, Unauthenticated } from "convex/react";
 import { SignInButton, UserButton } from "@clerk/nextjs";
-import Link from "next/link";
 import { SessionsList } from "@/components/SessionsList";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
+import { useQuery } from "convex/react";
+import { api } from "../convex/_generated/api";
+import { useCreateSession } from "@/lib/stores/sessionStore";
+import Link from "next/link";
+
+const TEMPLATES = [
+  {
+    id: "simple-flow-1",
+    name: "Simple Flow",
+    description: "Basic flow with welcome, input, and greeting",
+    icon: "🎯",
+  },
+  {
+    id: "journal-flow-1",
+    name: "Journal Flow",
+    description: "Daily journal with feeling selection and AI summary",
+    icon: "📝",
+  },
+  {
+    id: "branch-example-1",
+    name: "Branch Example",
+    description: "Conditional branching based on age input",
+    icon: "🌳",
+  },
+];
 
 export default function Home() {
+  const router = useRouter();
+  const { isLoaded } = useAuth();
+  const currentUser = useQuery(api.users.getCurrentUser);
+  const createSession = useCreateSession();
+  const [isCreating, setIsCreating] = useState(false);
+
+  const handleCreateSession = async (templateId: string) => {
+    if (!currentUser?._id || !createSession || isCreating) return;
+    
+    setIsCreating(true);
+    try {
+      const template = TEMPLATES.find((t) => t.id === templateId);
+      const newSessionId = await createSession({
+        userId: currentUser._id,
+        nodeMapId: templateId,
+        metadata: {
+          title: template?.name || "New Session",
+          templateName: template?.name || "Unknown",
+          nodeCount: 3,
+        },
+      });
+      
+      router.push(`/sessions/${newSessionId}`);
+    } catch (error) {
+      console.error("Failed to create session:", error);
+      setIsCreating(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-zinc-50 font-sans dark:bg-black">
       <div className="max-w-6xl mx-auto px-4 py-16">
@@ -26,16 +81,50 @@ export default function Home() {
                 Your Sessions
               </h2>
               <div className="flex gap-4 items-center">
-                <Link 
-                  href="/sessions/new"
-                  className="rounded-lg bg-blue-500 px-4 py-2 text-white transition-colors hover:bg-blue-600"
-                >
-                  New Session
-                </Link>
+                {process.env.NODE_ENV === "development" && (
+                  <Link
+                    href="/editor"
+                    className="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  >
+                    Editor
+                  </Link>
+                )}
                 <UserButton />
               </div>
             </div>
-            <SessionsList />
+            
+            {/* Templates Section */}
+            <div className="mb-12">
+              <h3 className="text-xl font-semibold text-black dark:text-zinc-50 mb-4">
+                Start a New Session
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {TEMPLATES.map((template) => (
+                  <button
+                    key={template.id}
+                    onClick={() => handleCreateSession(template.id)}
+                    disabled={isCreating}
+                    className="p-6 bg-white dark:bg-gray-900 rounded-lg shadow hover:shadow-md transition-all border border-gray-200 dark:border-gray-800 text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <div className="text-4xl mb-2">{template.icon}</div>
+                    <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
+                      {template.name}
+                    </h4>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      {template.description}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+            
+            {/* Existing Sessions */}
+            <div className="mb-6">
+              <h3 className="text-xl font-semibold text-black dark:text-zinc-50 mb-4">
+                Existing Sessions
+              </h3>
+              <SessionsList />
+            </div>
           </div>
         </Authenticated>
 
