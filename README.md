@@ -172,6 +172,7 @@ npx convex dev
 - `NEXT_PUBLIC_CONVEX_URL` - Your Convex deployment URL
 - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` - Clerk publishable key
 - `CLERK_JWT_ISSUER_DOMAIN` - Clerk JWT issuer domain
+- `OPENROUTER_API_KEY` - OpenRouter API key (set in Convex Dashboard)
 
 4. Run development server:
 ```bash

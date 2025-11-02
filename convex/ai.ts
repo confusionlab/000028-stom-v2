@@ -1,6 +1,6 @@
 import { action } from "./_generated/server";
 import { v } from "convex/values";
-import { openai } from "@ai-sdk/openai";
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateObject, generateText } from "ai";
 
 // AI action for processing AI requests
@@ -15,9 +15,11 @@ export const processAI = action({
     outputSchema: v.optional(v.any()),
   },
   handler: async (ctx, args) => {
-    // Get the AI model from OpenRouter or use OpenAI directly
-    // For now, using OpenAI's API via AI SDK
-    const model = openai(args.request.model || "gpt-4o-mini");
+    // Get the AI model from OpenRouter
+    const openrouter = createOpenRouter({
+      apiKey: process.env.OPENROUTER_API_KEY,
+    });
+    const model = openrouter(args.request.model || "openai/gpt-4o-mini");
 
     try {
       if (args.outputSchema) {
