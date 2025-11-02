@@ -74,9 +74,24 @@ export function useSessionExecution(sessionId: SessionId) {
     return map;
   }, [allData]);
 
+  // Track if execution has been initialized to prevent re-initialization
+  const executionInitializedRef = useRef<{ sessionId: SessionId; nodeMapId: string } | null>(null);
+
   // Initialize SessionExecutionManager
   useEffect(() => {
     if (!sessionId || sessionId === "new") return;
+    if (!nodeMap) return;
+
+    // Check if we've already initialized execution for this session/nodeMap combination
+    const initializationKey = { sessionId, nodeMapId: nodeMap["node-map-id"] };
+    if (
+      executionInitializedRef.current &&
+      executionInitializedRef.current.sessionId === initializationKey.sessionId &&
+      executionInitializedRef.current.nodeMapId === initializationKey.nodeMapId
+    ) {
+      // Already initialized, don't recreate manager
+      return;
+    }
 
     // Create schema resolver function
     const getSchema = async (schemaRef: string): Promise<any | null> => {
@@ -116,7 +131,7 @@ export function useSessionExecution(sessionId: SessionId) {
         props: Record<string, any>;
       }) => {
         await appendBlockHistory({
-          sessionId,
+          sessionId: sessionId as any,
           ...params,
         });
       },
@@ -128,16 +143,29 @@ export function useSessionExecution(sessionId: SessionId) {
         queueOrder?: number;
         action: any;
       }) => {
+        // nodeInstanceId should always be provided by processors
+        if (!params.nodeInstanceId) {
+          console.warn("appendActionHistory called without nodeInstanceId");
+          return;
+        }
         await appendActionHistory({
-          sessionId,
-          ...params,
+          sessionId: sessionId as any,
+          nodeInstanceId: params.nodeInstanceId,
+          status: params.status,
+          error: params.error,
+          qid: params.qid,
+          queueOrder: params.queueOrder,
+          action: params.action,
         });
       },
       aiAction: async (params: { request: any; outputSchema?: any }) => {
         return await aiAction(params);
       },
       upsertPage: async (params: { sessionId: SessionId; pageId: string; doc: any }) => {
-        await upsertPage(params);
+        await upsertPage({
+          ...params,
+          sessionId: params.sessionId as any,
+        });
       },
       appendData: async (params: {
         sessionId: SessionId;
@@ -146,7 +174,10 @@ export function useSessionExecution(sessionId: SessionId) {
         nodeInstanceId: NodeInstanceId;
         data: any;
       }) => {
-        await appendData(params);
+        await appendData({
+          ...params,
+          sessionId: params.sessionId as any,
+        });
       },
     };
 
@@ -177,17 +208,17 @@ export function useSessionExecution(sessionId: SessionId) {
     managerRef.current = manager;
 
     // Load or start execution
-    if (nodeMap && persistedExecutionState) {
+    if (persistedExecutionState) {
       // Reconstruct queues from action history before resuming (crash recovery)
-      if (actionHistory && actionHistory.length > 0) {
+      if (actionHistory && actionHistory.history && actionHistory.history.length > 0) {
         const aiProcessor = (manager as any).aiProcessor;
         if (aiProcessor?.reconstructQueue) {
-          aiProcessor.reconstructQueue(actionHistory);
+          aiProcessor.reconstructQueue(actionHistory.history);
         }
         
         const pageProcessor = (manager as any).pageProcessor;
         if (pageProcessor?.reconstructQueue) {
-          pageProcessor.reconstructQueue(actionHistory);
+          pageProcessor.reconstructQueue(actionHistory.history);
         }
       }
       
@@ -207,7 +238,10 @@ export function useSessionExecution(sessionId: SessionId) {
       manager.resume(executionState, nodeMap).catch((error) => {
         console.error("Failed to resume execution:", error);
       });
-    } else if (nodeMap && !persistedExecutionState) {
+      
+      // Mark as initialized
+      executionInitializedRef.current = initializationKey;
+    } else {
       // Create execution state first, then start
       createExecutionState({
         sessionId: sessionId as any,
@@ -222,15 +256,26 @@ export function useSessionExecution(sessionId: SessionId) {
         manager.start(nodeMap).catch((error) => {
           console.error("Failed to start execution:", error);
         });
+        
+        // Mark as initialized
+        executionInitializedRef.current = initializationKey;
       }).catch((error) => {
         console.error("Failed to create execution state:", error);
       });
     }
 
     return () => {
-      managerRef.current = null;
+      // Only clear ref if session/nodeMap actually changed
+      if (
+        !executionInitializedRef.current ||
+        executionInitializedRef.current.sessionId !== sessionId ||
+        executionInitializedRef.current.nodeMapId !== nodeMap["node-map-id"]
+      ) {
+        managerRef.current = null;
+        executionInitializedRef.current = null;
+      }
     };
-  }, [sessionId, nodeMap, persistedExecutionState, createExecutionState, dataMap, allComponents, actionHistory]);
+  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, dataMap, allComponents, actionHistory]);
 
   // Poll queue and processor state for observability
   useEffect(() => {

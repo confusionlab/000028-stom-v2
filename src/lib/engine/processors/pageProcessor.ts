@@ -129,6 +129,7 @@ export class PageProcessor implements PageProcessorInterface {
       
       if (this.actionHistory) {
         await this.actionHistory({
+          nodeInstanceId,
           status: "enqueued",
           qid,
           "queue-order": this.queueOrder,
@@ -166,6 +167,7 @@ export class PageProcessor implements PageProcessorInterface {
 
     if (this.actionHistory) {
       await this.actionHistory({
+        nodeInstanceId,
         status: "processing",
         qid: pageId,
         action,
@@ -206,6 +208,7 @@ export class PageProcessor implements PageProcessorInterface {
       // Mark success
       if (this.actionHistory) {
         await this.actionHistory({
+          nodeInstanceId,
           status: "success",
           qid: pageId,
           action,
@@ -223,6 +226,7 @@ export class PageProcessor implements PageProcessorInterface {
       // Handle error
       if (this.actionHistory) {
         await this.actionHistory({
+          nodeInstanceId,
           status: "error",
           error: error instanceof Error ? error.message : "Unknown error",
           qid: pageId,

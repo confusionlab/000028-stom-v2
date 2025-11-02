@@ -113,6 +113,7 @@ export class AIProcessor implements AIProcessorInterface {
       
       if (this.actionHistory) {
         await this.actionHistory({
+          nodeInstanceId,
           status: "enqueued",
           qid,
           "queue-order": this.queueOrder,
@@ -159,6 +160,7 @@ export class AIProcessor implements AIProcessorInterface {
 
     if (this.actionHistory) {
       await this.actionHistory({
+        nodeInstanceId,
         status: "processing",
         qid,
         action,
@@ -195,6 +197,7 @@ export class AIProcessor implements AIProcessorInterface {
       // Mark success
       if (this.actionHistory) {
         await this.actionHistory({
+          nodeInstanceId,
           status: "success",
           qid,
           action: {
@@ -223,6 +226,7 @@ export class AIProcessor implements AIProcessorInterface {
       // Handle error
       if (this.actionHistory) {
         await this.actionHistory({
+          nodeInstanceId,
           status: "error",
           error: error instanceof Error ? error.message : "Unknown error",
           qid,
