@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 
 export interface TextHeadingProps {
   smallText?: string;
@@ -9,6 +9,7 @@ export interface TextHeadingProps {
   shouldAnimate?: boolean;
   nodeInstanceId: string;
   indexInTimeline: number;
+  onContinue?: () => void;
 }
 
 export const TextHeading: React.FC<TextHeadingProps> = ({
@@ -16,7 +17,21 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
   heading,
   variant = "active",
   shouldAnimate = false,
+  onContinue,
 }) => {
+  useEffect(() => {
+    if (variant === "active" && onContinue) {
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+          e.preventDefault();
+          onContinue();
+        }
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      return () => window.removeEventListener("keydown", handleKeyDown);
+    }
+  }, [variant, onContinue]);
+
   return (
     <div
       className={`transition-opacity duration-300 ${

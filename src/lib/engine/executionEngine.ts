@@ -5,7 +5,8 @@ import type {
   NodeInstanceId, 
   NodeMap, 
   ExecutionStatus,
-  NodeObject
+  NodeObject,
+  SessionId
 } from "../types";
 import type { 
   AIProcessor, 
@@ -48,8 +49,21 @@ export class ExecutionEngine {
     this.branchProcessor = branchProcessor;
   }
 
-  async start(nodeMap: NodeMap) {
+  async start(nodeMap: NodeMap, sessionId?: SessionId) {
     this.nodeMap = nodeMap;
+    
+    // Initialize execution state
+    if (!this.currentState && sessionId) {
+      this.currentState = {
+        "session-id": sessionId,
+        "node-map-id": nodeMap["node-map-id"],
+        "started-at": new Date().toISOString(),
+        "latest-node-id": undefined,
+        status: "running",
+        "completed-nodes": [],
+        "active-instances": [],
+      };
+    }
     
     // Start with first node
     const firstNodeId = nodeMap["first-node"];

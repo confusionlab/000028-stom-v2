@@ -1,0 +1,140 @@
+import { ExecutionEngine } from "./executionEngine";
+import { NodeFunnel } from "./nodeFunnel";
+import { ActiveBlockProcessor } from "./processors/activeBlockProcessor";
+import { AIProcessor } from "./processors/aiProcessor";
+import { PageProcessor } from "./processors/pageProcessor";
+import { BranchProcessor } from "./processors/branchProcessor";
+import { DataWriter } from "../data/dataWriter";
+import type { NodeMap, ExecutionState, ActiveBlock, NodeInstanceId, SessionId } from "../types";
+
+export interface SessionExecutionManagerCallbacks {
+  onActiveBlockChange?: (activeBlock: ActiveBlock | null) => void;
+  onStateChange?: (state: ExecutionState) => void;
+  onError?: (error: Error) => void;
+}
+
+export interface SessionExecutionManagerHooks {
+  appendBlockHistory: (params: {
+    nodeInstanceId: NodeInstanceId;
+    type: "display" | "input";
+    component: string;
+    props: Record<string, any>;
+  }) => Promise<void>;
+  appendActionHistory: (params: {
+    nodeInstanceId?: NodeInstanceId;
+    status: "enqueued" | "processing" | "success" | "error";
+    error?: string;
+    qid?: string;
+    queueOrder?: number;
+    action: any;
+  }) => Promise<void>;
+  aiAction: (params: { request: any; outputSchema?: any }) => Promise<any>;
+  upsertPage: (params: { sessionId: SessionId; pageId: string; doc: any }) => Promise<void>;
+  appendData: (params: {
+    sessionId: SessionId;
+    dataId: string;
+    schemaRef: string;
+    nodeInstanceId: NodeInstanceId;
+    data: any;
+  }) => Promise<void>;
+}
+
+/**
+ * SessionExecutionManager coordinates ExecutionEngine, processors, and active block state
+ * for a single session execution.
+ */
+export class SessionExecutionManager {
+  private executionEngine: ExecutionEngine;
+  private nodeFunnel: NodeFunnel;
+  private activeBlockProcessor: ActiveBlockProcessor;
+  private aiProcessor: AIProcessor;
+  private pageProcessor: PageProcessor;
+  private branchProcessor: BranchProcessor;
+  private dataWriter: DataWriter;
+  
+  private currentActiveBlock: ActiveBlock | null = null;
+  private callbacks: SessionExecutionManagerCallbacks;
+  private sessionId: SessionId;
+
+  constructor(
+    sessionId: SessionId,
+    hooks: SessionExecutionManagerHooks,
+    callbacks: SessionExecutionManagerCallbacks = {}
+  ) {
+    this.sessionId = sessionId;
+    this.callbacks = callbacks;
+    
+    // Create DataWriter
+    this.dataWriter = new DataWriter(sessionId, hooks.appendData);
+
+    // Create processors
+    this.activeBlockProcessor = new ActiveBlockProcessor(hooks.appendBlockHistory);
+    this.activeBlockProcessor.setDataWriter(this.dataWriter);
+
+    this.aiProcessor = new AIProcessor(hooks.appendActionHistory, hooks.aiAction);
+    this.aiProcessor.setDataWriter(this.dataWriter);
+
+    this.pageProcessor = new PageProcessor(hooks.appendActionHistory, hooks.upsertPage);
+
+    this.branchProcessor = new BranchProcessor(hooks.appendActionHistory);
+
+    // Create ExecutionEngine with callbacks
+    this.executionEngine = new ExecutionEngine({
+      onStateChange: (state) => {
+        callbacks.onStateChange?.(state);
+      },
+      onError: (error) => {
+        callbacks.onError?.(error);
+      },
+    });
+
+    // Create NodeFunnel
+    this.nodeFunnel = new NodeFunnel(
+      this.activeBlockProcessor,
+      this.aiProcessor,
+      this.pageProcessor,
+      this.branchProcessor,
+      this.executionEngine
+    );
+
+    // Set processors on ExecutionEngine
+    this.executionEngine.setProcessors(
+      this.activeBlockProcessor,
+      this.aiProcessor,
+      this.pageProcessor,
+      this.branchProcessor
+    );
+
+    // Set active block callback on ActiveBlockProcessor
+    this.activeBlockProcessor.setOnActiveBlockChange((activeBlock) => {
+      this.currentActiveBlock = activeBlock;
+      callbacks.onActiveBlockChange?.(activeBlock);
+    });
+  }
+
+  async start(nodeMap: NodeMap) {
+    this.executionEngine.setNodeMap(nodeMap);
+    await this.executionEngine.start(nodeMap, this.sessionId);
+  }
+
+  async resume(executionState: ExecutionState, nodeMap: NodeMap) {
+    this.executionEngine.setNodeMap(nodeMap);
+    await this.executionEngine.resume(executionState, nodeMap);
+  }
+
+  getActiveBlock(): ActiveBlock | null {
+    return this.currentActiveBlock;
+  }
+
+  getExecutionState(): ExecutionState | null {
+    return this.executionEngine.getState();
+  }
+
+  /**
+   * Called by Renderer when user continues from an active block
+   */
+  async continue(nodeInstanceId: NodeInstanceId, data?: any) {
+    await this.activeBlockProcessor.continue(nodeInstanceId, data);
+  }
+}
+

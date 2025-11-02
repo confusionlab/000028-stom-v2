@@ -14,6 +14,8 @@ export interface ComponentProps {
   nodeInstanceId: string;
   indexInTimeline: number;
   onSubmit?: (data: any) => void;
+  resumeFocus?: boolean;
+  onContinue?: () => void;
 }
 
 export const ComponentMapper: React.FC<ComponentProps> = (componentProps) => {
@@ -24,10 +26,10 @@ export const ComponentMapper: React.FC<ComponentProps> = (componentProps) => {
 
   switch (componentId) {
     case "text-simple":
-      return <TextSimple {...componentPropsData} {...rest} />;
+      return <TextSimple {...componentPropsData} {...rest} onContinue={componentProps.onContinue} />;
 
     case "text-heading":
-      return <TextHeading {...componentPropsData} {...rest} />;
+      return <TextHeading {...componentPropsData} {...rest} onContinue={componentProps.onContinue} />;
 
     case "text-input":
       return <TextInput {...componentPropsData} {...rest} />;

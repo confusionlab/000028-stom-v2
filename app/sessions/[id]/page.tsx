@@ -5,8 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { useSession, useCreateSession } from "@/lib/stores/sessionStore";
 import { useBlockHistory } from "@/lib/stores/blockHistoryStore";
-import { useAllData } from "@/lib/stores/dataKVStore";
-import { ComponentMapper } from "@/components/ComponentMapper";
+import { useSessionExecution } from "@/lib/engine/useSessionExecution";
+import { Renderer } from "@/lib/renderer/renderer";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { NodeMap } from "@/lib/types";
@@ -41,20 +41,30 @@ export default function SessionPage() {
   // Skip queries for "new" session - they will return null anyway since "new" is not a valid ID
   const session = useSession(sessionId);
   const blockHistory = useBlockHistory(sessionId);
-  const allData = useAllData(sessionId);
 
   const [nodeMap, setNodeMap] = useState<NodeMap | null>(null);
 
   useEffect(() => {
     // Load template based on session data
     if (session?.nodeMapId) {
-      // In production, this would load from the database or file system
-      // For now, just set a simple example
-      import("@/templates/simple-flow.json")
+      // Map nodeMapId to template file
+      let templatePath = "@/templates/simple-flow.json";
+      if (session.nodeMapId === "simple-flow-1") {
+        templatePath = "@/templates/simple-flow.json";
+      } else if (session.nodeMapId === "journal-flow-1") {
+        templatePath = "@/templates/journal-flow.json";
+      } else if (session.nodeMapId === "branch-example-1") {
+        templatePath = "@/templates/branch-example.json";
+      }
+
+      import(templatePath)
         .then((mod) => setNodeMap(mod.default))
         .catch(console.error);
     }
   }, [session?.nodeMapId]);
+
+  // Initialize session execution
+  const { activeBlock, continue: handleContinue } = useSessionExecution(sessionId, nodeMap);
 
   if (!isLoaded || (sessionId === "new" && !currentUser)) {
     return (
@@ -93,26 +103,12 @@ export default function SessionPage() {
           </p>
         </div>
 
-        <div className="space-y-6">
-          {blockHistory?.history.map((entry, index) => (
-            <ComponentMapper
-              key={entry.nodeInstanceId}
-              componentKey={entry.component}
-              props={entry.props}
-              variant="snapshot"
-              nodeInstanceId={entry.nodeInstanceId}
-              indexInTimeline={index}
-            />
-          ))}
-
-          {session.status === "running" && (
-            <div className="p-4 bg-blue-50 dark:bg-blue-900 rounded-lg">
-              <p className="text-blue-800 dark:text-blue-200">
-                Session is running. Active block would appear here.
-              </p>
-            </div>
-          )}
-        </div>
+        <Renderer
+          sessionId={sessionId}
+          blockHistory={blockHistory}
+          activeBlock={activeBlock}
+          onContinue={handleContinue}
+        />
       </div>
     </div>
   );
