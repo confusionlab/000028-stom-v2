@@ -1,0 +1,49 @@
+{
+  "node-map-id": "simple-flow-1",
+  "first-node": "node-welcome",
+  "nodes": {
+    "node-welcome": {
+      "node-id": "node-welcome",
+      "node-type": "display",
+      "component": "text-heading",
+      "component-version": "1.0.0",
+      "props": {
+        "smallText": "Welcome",
+        "heading": "Let's get started!"
+      },
+      "next-node": "node-name-input",
+      "metadata": {
+        "label": "Welcome Screen"
+      }
+    },
+    "node-name-input": {
+      "node-id": "node-name-input",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's your name?"
+      },
+      "write-data-id": "name",
+      "next-node": "node-greeting"
+    },
+    "node-greeting": {
+      "node-id": "node-greeting",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "Nice to meet you, ${name.last.value}!"
+      },
+      "metadata": {
+        "label": "Greeting"
+      }
+    }
+  },
+  "metadata": {
+    "title": "Simple Flow",
+    "version": "1.0.0",
+    "createdAt": "2024-01-01T00:00:00.000Z"
+  }
+}
+

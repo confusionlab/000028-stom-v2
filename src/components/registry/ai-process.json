@@ -1,0 +1,37 @@
+{
+  "component-id": "ai-process",
+  "version": "1.0.0",
+  "node-types": ["ai"],
+  "propsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "userPrompt": {
+        "type": "string",
+        "description": "The user prompt for AI processing"
+      },
+      "systemPromptTemplate": {
+        "type": "string",
+        "default": "ai-process",
+        "description": "System prompt template"
+      },
+      "model": {
+        "type": "string",
+        "default": "gpt-4o-mini",
+        "description": "AI model to use"
+      }
+    },
+    "required": ["userPrompt"]
+  },
+  "capabilities": {
+    "usesAI": {
+      "promptTemplate": "ai-process",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": true
+      }
+    }
+  }
+}
+

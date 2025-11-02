@@ -1,0 +1,40 @@
+{
+  "component-id": "cards-single-select",
+  "version": "1.0.0",
+  "node-types": ["input"],
+  "propsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "Instruction/question text"
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "label": { "type": "string" },
+            "description": { "type": "string" }
+          },
+          "required": ["id", "label"]
+        }
+      }
+    },
+    "required": ["prompt", "options"]
+  },
+  "inputDataSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "selected": {
+        "type": "string",
+        "description": "The ID of the selected option"
+      }
+    },
+    "required": ["selected"]
+  }
+}
+

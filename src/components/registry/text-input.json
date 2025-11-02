@@ -1,0 +1,32 @@
+{
+  "component-id": "text-input",
+  "version": "1.0.0",
+  "node-types": ["input"],
+  "propsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "Instruction/question text displayed to user"
+      },
+      "response": {
+        "type": "string",
+        "description": "Response text to display (read-only, not interactive)"
+      }
+    },
+    "required": ["prompt"]
+  },
+  "inputDataSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "value": {
+        "type": "string",
+        "description": "The user's response"
+      }
+    },
+    "required": ["value"]
+  }
+}
+

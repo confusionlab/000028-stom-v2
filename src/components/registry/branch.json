@@ -1,0 +1,17 @@
+{
+  "component-id": "branch",
+  "version": "1.0.0",
+  "node-types": ["branch"],
+  "propsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "condition": {
+        "type": "object",
+        "description": "Branch condition to evaluate"
+      }
+    },
+    "required": ["condition"]
+  }
+}
+

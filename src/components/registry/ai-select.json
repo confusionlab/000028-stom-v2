@@ -1,0 +1,48 @@
+{
+  "component-id": "ai-select",
+  "version": "1.0.0",
+  "node-types": ["ai"],
+  "propsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "userPrompt": {
+        "type": "string",
+        "description": "The user prompt for AI selection"
+      },
+      "systemPromptTemplate": {
+        "type": "string",
+        "default": "ai-select",
+        "description": "System prompt template"
+      },
+      "options": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "List of options to choose from"
+      },
+      "model": {
+        "type": "string",
+        "default": "gpt-4o-mini",
+        "description": "AI model to use"
+      }
+    },
+    "required": ["userPrompt", "options"]
+  },
+  "capabilities": {
+    "usesAI": {
+      "promptTemplate": "ai-select",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "selected": {
+            "type": "string",
+            "description": "The selected option"
+          }
+        },
+        "required": ["selected"]
+      }
+    }
+  }
+}
+

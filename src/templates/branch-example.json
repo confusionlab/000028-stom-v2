@@ -1,0 +1,68 @@
+{
+  "node-map-id": "branch-example-1",
+  "first-node": "node-start",
+  "nodes": {
+    "node-start": {
+      "node-id": "node-start",
+      "node-type": "display",
+      "component": "text-heading",
+      "component-version": "1.0.0",
+      "props": {
+        "heading": "Let's make a decision"
+      },
+      "next-node": "node-age-input"
+    },
+    "node-age-input": {
+      "node-id": "node-age-input",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "How old are you?"
+      },
+      "write-data-id": "age",
+      "next-node": "node-branch"
+    },
+    "node-branch": {
+      "node-id": "node-branch",
+      "node-type": "branch",
+      "component": "branch",
+      "component-version": "1.0.0",
+      "branch-condition": {
+        "op": "and",
+        "args": [
+          {
+            "left": { "var": "age" },
+            "cmp": ">=",
+            "right": { "const": 18 }
+          }
+        ]
+      },
+      "next-node": "node-adult"
+    },
+    "node-adult": {
+      "node-id": "node-adult",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "You are an adult!"
+      }
+    },
+    "node-minor": {
+      "node-id": "node-minor",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "You are a minor."
+      }
+    }
+  },
+  "metadata": {
+    "title": "Branch Example",
+    "version": "1.0.0",
+    "createdAt": "2024-01-01T00:00:00.000Z"
+  }
+}
+

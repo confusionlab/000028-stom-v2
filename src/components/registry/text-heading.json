@@ -1,0 +1,21 @@
+{
+  "component-id": "text-heading",
+  "version": "1.0.0",
+  "node-types": ["display"],
+  "propsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "smallText": {
+        "type": "string",
+        "description": "Small text displayed at the top"
+      },
+      "heading": {
+        "type": "string",
+        "description": "Main heading displayed below"
+      }
+    },
+    "required": ["heading"]
+  }
+}
+

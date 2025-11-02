@@ -1,0 +1,65 @@
+{
+  "node-map-id": "journal-flow-1",
+  "first-node": "node-intro",
+  "nodes": {
+    "node-intro": {
+      "node-id": "node-intro",
+      "node-type": "display",
+      "component": "text-heading",
+      "component-version": "1.0.0",
+      "props": {
+        "smallText": "Daily Journal",
+        "heading": "How was your day?"
+      },
+      "next-node": "node-feeling-select",
+      "metadata": {
+        "label": "Introduction"
+      }
+    },
+    "node-feeling-select": {
+      "node-id": "node-feeling-select",
+      "node-type": "input",
+      "component": "cards-single-select",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "How are you feeling right now?",
+        "options": [
+          { "id": "happy", "label": "Happy", "description": "Feeling great!" },
+          { "id": "neutral", "label": "Neutral", "description": "Just okay" },
+          { "id": "sad", "label": "Sad", "description": "Not great" }
+        ]
+      },
+      "write-data-id": "feeling",
+      "next-node": "node-journal-entry"
+    },
+    "node-journal-entry": {
+      "node-id": "node-journal-entry",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "Tell me more about your day:"
+      },
+      "write-data-id": "journal-entry",
+      "next-node": "node-process"
+    },
+    "node-process": {
+      "node-id": "node-process",
+      "node-type": "ai",
+      "component": "ai-process",
+      "component-version": "1.0.0",
+      "props": {
+        "userPrompt": "Summarize this journal entry: ${journal-entry.last.value}",
+        "systemPromptTemplate": "ai-process",
+        "model": "gpt-4o-mini"
+      },
+      "write-data-id": "summary"
+    }
+  },
+  "metadata": {
+    "title": "Journal Flow",
+    "version": "1.0.0",
+    "createdAt": "2024-01-01T00:00:00.000Z"
+  }
+}
+
