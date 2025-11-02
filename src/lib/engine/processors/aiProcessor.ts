@@ -14,6 +14,10 @@ export class AIProcessor implements AIProcessorInterface {
   private getDataMap: () => Map<string, any[]>;
   private aiQueue: Map<string, any> = new Map();
   private queueOrder = 0;
+  
+  // Track write-data-ids by base data-id for dependency checking
+  private writeDataIdMap: Map<string, string[]> = new Map(); // base data-id → array of write-data-ids
+  private pageProcessorRef: any = null; // Reference to Page processor for cross-queue checking
 
   constructor(actionHistoryHook: any, aiActionHook: any, getDataMap: () => Map<string, any[]>) {
     this.actionHistory = actionHistoryHook;
@@ -25,6 +29,10 @@ export class AIProcessor implements AIProcessorInterface {
     this.dataWriter = dataWriter;
   }
 
+  setPageProcessorRef(pageProcessor: any) {
+    this.pageProcessorRef = pageProcessor;
+  }
+
   async process(node: NodeObject, nodeInstanceId: NodeInstanceId, engine: ExecutionEngine): Promise<void> {
     const nodeMap = engine.getNodeMap();
     if (!nodeMap) {
@@ -34,19 +42,52 @@ export class AIProcessor implements AIProcessorInterface {
     // Get all data KV entries for the session
     const dataMap = this.getDataMap();
 
-    // Resolve interpolations in props
-    const resolvedProps = resolveAllInterpolations(node.props, dataMap);
-
+    // Extract data dependencies from interpolation BEFORE resolution
+    // This gets the actual data-ids referenced in the interpolation strings
+    const { extractDataIds } = await import("../../data/dataDependencyHelper");
+    const requiredDataIds = extractDataIds(node.props);
+    
     // Extract write-data-id for queue serialization
     const writeDataId = node["write-data-id"];
+    
+    // Check if any required data-ids are pending/processing in queues
+    // Check both AI and Page queues (Page processor can also read data)
+    let isBlockedByDependency = false;
+    for (const dataId of requiredDataIds) {
+      if (this.isDataIdPending(dataId) || 
+          this.pageProcessorRef?.isDataIdPending?.(dataId)) {
+        isBlockedByDependency = true;
+        break;
+      }
+    }
+    
+    // Resolve interpolations in props (after checking dependencies)
+    const resolvedProps = resolveAllInterpolations(node.props, dataMap);
     
     // Create queue ID
     const qid = writeDataId ? `${nodeInstanceId}:${writeDataId}` : nodeInstanceId;
     
-    // Check for pending/processing entries with same write-data-id
-    const isBlocked = writeDataId && Array.from(this.aiQueue.values()).some(
-      entry => entry.status === "pending" || entry.status === "processing"
+    // Check for pending/processing entries with same write-data-id (FIFO serialization)
+    const isBlockedByWriteDataId = writeDataId && Array.from(this.aiQueue.values()).some(
+      entry => {
+        const entryWriteDataId = entry["write-data-id"];
+        return entryWriteDataId && 
+               entryWriteDataId === writeDataId &&
+               (entry.status === "pending" || entry.status === "processing");
+      }
     );
+    
+    const isBlocked = isBlockedByDependency || isBlockedByWriteDataId;
+    
+    // Track write-data-id for dependency checking
+    if (writeDataId) {
+      const baseDataId = writeDataId.split(/[\[\.]/)[0];
+      const writeIds = this.writeDataIdMap.get(baseDataId) || [];
+      if (!writeIds.includes(writeDataId)) {
+        writeIds.push(writeDataId);
+        this.writeDataIdMap.set(baseDataId, writeIds);
+      }
+    }
 
     if (isBlocked) {
       // Queue with pending status
@@ -55,6 +96,7 @@ export class AIProcessor implements AIProcessorInterface {
         "node-instance-id": nodeInstanceId,
         status: "pending",
         "queue-order": this.queueOrder,
+        "write-data-id": writeDataId,
         action: {
           type: "ai",
           timestamp: new Date().toISOString(),
@@ -86,8 +128,7 @@ export class AIProcessor implements AIProcessorInterface {
       }
 
       // Wait for blocking data to be ready, then process
-      // In full implementation, this would reactively wait
-      await this.processQueuedAction(nodeInstanceId, engine);
+      await this.processQueuedAction(nodeInstanceId, node, engine);
     } else {
       // Process immediately
       await this.executeAI(node, nodeInstanceId, resolvedProps, engine);
@@ -163,8 +204,16 @@ export class AIProcessor implements AIProcessorInterface {
         });
       }
 
-      // Remove from queue
+      // Remove from queue and update write-data-id tracking
       this.aiQueue.delete(qid);
+      if (node["write-data-id"]) {
+        const baseDataId = node["write-data-id"].split(/[\[\.]/)[0];
+        const writeIds = this.writeDataIdMap.get(baseDataId) || [];
+        this.writeDataIdMap.set(
+          baseDataId,
+          writeIds.filter(id => id !== node["write-data-id"])
+        );
+      }
 
       // Complete node
       await engine.addCompletedNode(nodeInstanceId);
@@ -186,21 +235,124 @@ export class AIProcessor implements AIProcessorInterface {
     }
   }
 
-  private async processQueuedAction(nodeInstanceId: NodeInstanceId, engine: ExecutionEngine): Promise<void> {
-    // In full implementation, this would wait for blocking data
-    // For now, just execute immediately
+  /**
+   * Check if a data-id is pending or processing in the AI queue
+   */
+  isDataIdPending(dataId: string): boolean {
+    const baseDataId = dataId.split(/[\[\.]/)[0];
+    
+    // Check if any queue entry is writing to this data-id
+    const writeIds = this.writeDataIdMap.get(baseDataId) || [];
+    if (writeIds.length > 0) {
+      // Check if any of those write-data-ids have pending/processing entries
+      for (const writeDataId of writeIds) {
+        // Try to find queue entry by matching write-data-id
+        for (const entry of this.aiQueue.values()) {
+          if (entry["write-data-id"] === writeDataId && 
+              (entry.status === "pending" || entry.status === "processing")) {
+            return true;
+          }
+        }
+      }
+    }
+    
+    // Also check direct queue entries
+    for (const entry of this.aiQueue.values()) {
+      if (entry.status === "pending" || entry.status === "processing") {
+        if (entry["write-data-id"]) {
+          const entryBaseDataId = entry["write-data-id"].split(/[\[\.]/)[0];
+          if (entryBaseDataId === baseDataId) {
+            return true;
+          }
+        }
+      }
+    }
+    
+    return false;
+  }
+
+  /**
+   * Reconstruct queue from action history (for crash recovery)
+   */
+  reconstructQueue(actionHistory: any[]) {
+    this.aiQueue.clear();
+    this.writeDataIdMap.clear();
+    
+    // Find all enqueued or processing AI actions
+    const queueEntries = actionHistory.filter(
+      entry => entry.action?.type === "ai" && 
+      (entry.status === "enqueued" || entry.status === "processing")
+    );
+    
+    for (const entry of queueEntries) {
+      const qid = entry.qid || entry.nodeInstanceId;
+      this.aiQueue.set(qid, {
+        "node-instance-id": entry.nodeInstanceId,
+        status: entry.status,
+        "queue-order": entry.queueOrder || 0,
+        action: entry.action,
+        "write-data-id": entry.action?.request?.["write-data-id"],
+      });
+      
+      // Track write-data-id
+      if (entry.action?.request?.["write-data-id"]) {
+        const writeDataId = entry.action.request["write-data-id"];
+        const baseDataId = writeDataId.split(/[\[\.]/)[0];
+        const writeIds = this.writeDataIdMap.get(baseDataId) || [];
+        if (!writeIds.includes(writeDataId)) {
+          writeIds.push(writeDataId);
+        }
+        this.writeDataIdMap.set(baseDataId, writeIds);
+      }
+      
+      // Update queue order
+      if (entry.queueOrder && entry.queueOrder > this.queueOrder) {
+        this.queueOrder = entry.queueOrder;
+      }
+    }
+  }
+
+  private async processQueuedAction(
+    nodeInstanceId: NodeInstanceId,
+    node: NodeObject,
+    engine: ExecutionEngine
+  ): Promise<void> {
     const queueEntry = Array.from(this.aiQueue.values()).find(
       entry => entry["node-instance-id"] === nodeInstanceId
     );
     
-    if (queueEntry) {
-      await this.executeAI(
-        {} as NodeObject, // Would need to get node from engine
-        nodeInstanceId,
-        {},
-        engine
-      );
+    if (!queueEntry) {
+      return;
     }
+    
+    // Wait reactively for all data dependencies to be ready
+    const { extractDataIds } = await import("../../data/dataDependencyHelper");
+    const requiredDataIds = extractDataIds(node.props);
+    
+    // Poll until all dependencies are ready (check both AI and Page queues)
+    while (true) {
+      let allReady = true;
+      for (const dataId of requiredDataIds) {
+        if (this.isDataIdPending(dataId) || 
+            this.pageProcessorRef?.isDataIdPending?.(dataId)) {
+          allReady = false;
+          break;
+        }
+      }
+      
+      if (allReady) {
+        break;
+      }
+      
+      // Wait 100ms before checking again
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    
+    // Now resolve props and execute
+    const dataMap = this.getDataMap();
+    const resolvedProps = resolveAllInterpolations(node.props, dataMap);
+    
+    await this.executeAI(node, nodeInstanceId, resolvedProps, engine);
   }
 }
 

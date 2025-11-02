@@ -7,6 +7,7 @@ import { useSession, useCreateSession } from "@/lib/stores/sessionStore";
 import { useBlockHistory } from "@/lib/stores/blockHistoryStore";
 import { useSessionExecution } from "@/lib/engine/useSessionExecution";
 import { Renderer } from "@/lib/renderer/renderer";
+import { ObservabilityTool } from "@/components/dev/ObservabilityTool";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { NodeMap } from "@/lib/types";
@@ -45,7 +46,31 @@ export default function SessionPage() {
   // Initialize session execution
   // For new sessions, nodeMap will be created from template
   // For existing sessions, nodeMap comes from execution state snapshot
-  const { activeBlock, continue: handleContinue, setNodeMapFromTemplate } = useSessionExecution(sessionId);
+  const { activeBlock, continue: handleContinue, setNodeMapFromTemplate, nodeMap } = useSessionExecution(sessionId);
+  
+  // Observability tool state (dev only)
+  const [showObservability, setShowObservability] = useState(false);
+  
+  // Keyboard shortcut for observability tool (press '1')
+  useEffect(() => {
+    // Only enable in development
+    if (process.env.NODE_ENV !== "development") return;
+    
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Press '1' key to toggle observability tool
+      if (e.key === "1" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        // Only if not typing in an input/textarea
+        const target = e.target as HTMLElement;
+        if (target.tagName !== "INPUT" && target.tagName !== "TEXTAREA" && !target.isContentEditable) {
+          e.preventDefault();
+          setShowObservability((prev) => !prev);
+        }
+      }
+    };
+    
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
   
   // Load template for new sessions only (before execution state exists)
   useEffect(() => {
@@ -113,6 +138,16 @@ export default function SessionPage() {
           activeBlock={activeBlock}
           onContinue={handleContinue}
         />
+        
+        {/* Observability Tool (dev only) */}
+        {process.env.NODE_ENV === "development" && (
+          <ObservabilityTool
+            sessionId={sessionId}
+            nodeMap={nodeMap}
+            isOpen={showObservability}
+            onClose={() => setShowObservability(false)}
+          />
+        )}
       </div>
     </div>
   );

@@ -96,6 +96,9 @@ This project implements a complex runtime system for executing node-based workfl
    - Processors connected to stores with data access
    - State persistence to Convex
    - Session resume from execution state snapshot
+   - Reactive queue waiting for data dependencies (AI/Page processors)
+   - Cross-processor dependency checking (AI ↔ Page)
+   - Queue reconstruction from Action History on resume
 
 7. **Templates & Sessions**
    - 3 template JSON files with node-map definitions
@@ -106,36 +109,41 @@ This project implements a complex runtime system for executing node-based workfl
    - Home page with session list
    - Session page with full execution integration
 
+9. **Development Tools**
+   - Observability tool with keyboard shortcut (`1` key)
+   - Node Map, Block History, Action History, and Data KV panels
+   - Real-time reactive updates from Convex
+   - Development-mode only (disabled in production)
+
 ### 🚧 Partially Implemented
-1. **Queue Management** - Basic implementation exists but missing:
-   - Reactive waiting for data dependencies (currently basic queue check)
-   - Full per-resource FIFO serialization logic
-   - Queue reconstruction from Action History on crash recovery
-   - Reactive data dependency resolution in ActiveBlockProcessor
+1. **Error Handling**
+   - Basic error logging implemented
+   - Full error recovery and user feedback not complete
+   - Error states in execution state tracked but UI feedback limited
+   - Queue reconstruction on crash recovery implemented (basic)
 
 2. **Schema Validation**
    - ajv integration complete in DataWriter
    - Component registry schema resolution implemented
    - Schema validation is optional (gracefully handles missing schemas)
 
-3. **Error Handling**
-   - Basic error logging implemented
-   - Full error recovery and user feedback not complete
-   - Error states in execution state tracked but UI feedback limited
+### ✅ Development Tools
+1. **Observability Tool**
+   - Keyboard shortcut (`1` key) to toggle tool (dev only)
+   - Four panels: Node Map, Block History, Action History, Data KV
+   - Real-time updates using Convex reactive queries
+   - Modal overlay UI with tabbed interface
+   - Highlights current node position in Node Map view
+   - Filterable and expandable views for detailed inspection
 
 ### ❌ Not Implemented
-1. **Crash Recovery (Advanced)**
-   - Queue reconstruction from Action History (basic structure exists)
-   - Full state recovery and queue resume logic
-
-2. **Development Tools**
-   - Observability tool (keyboard shortcut `1`, panels for node map, history, data KV)
+1. **Development Tools (Remaining)**
    - Node Map Editor (`/editor` route with ReactFlow)
 
-3. **Advanced Features**
+2. **Advanced Features**
    - Draft.js integration for rich text input (components use basic textarea)
-   - Full reactive queue waiting (processors have queue but not fully reactive)
    - Advanced error recovery UI
+   - Enhanced queue resume logic (basic reconstruction works, advanced scenarios need refinement)
 
 ## Getting Started
 

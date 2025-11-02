@@ -10,6 +10,7 @@ import { useAppendData } from "../stores/dataKVStore";
 import { useExecutionState, useUpdateExecutionState, useCreateExecutionState } from "../stores/executionStateStore";
 import { useAllData } from "../stores/dataKVStore";
 import { useAllComponents } from "../stores/componentRegistryStore";
+import { useActionHistory } from "../stores/actionHistoryStore";
 import type { NodeMap, ExecutionState, ActiveBlock, NodeInstanceId, SessionId } from "../types";
 
 export function useSessionExecution(sessionId: SessionId) {
@@ -29,6 +30,7 @@ export function useSessionExecution(sessionId: SessionId) {
   const persistedExecutionState = useExecutionState(sessionId);
   const allData = useAllData(sessionId);
   const allComponents = useAllComponents();
+  const actionHistory = useActionHistory(sessionId);
 
   // Load node map from execution state snapshot (for resume) or wait for template loading
   useEffect(() => {
@@ -170,6 +172,19 @@ export function useSessionExecution(sessionId: SessionId) {
 
     // Load or start execution
     if (nodeMap && persistedExecutionState) {
+      // Reconstruct queues from action history before resuming (crash recovery)
+      if (actionHistory && actionHistory.length > 0) {
+        const aiProcessor = (manager as any).aiProcessor;
+        if (aiProcessor?.reconstructQueue) {
+          aiProcessor.reconstructQueue(actionHistory);
+        }
+        
+        const pageProcessor = (manager as any).pageProcessor;
+        if (pageProcessor?.reconstructQueue) {
+          pageProcessor.reconstructQueue(actionHistory);
+        }
+      }
+      
       // Resume existing execution - use snapshot from execution state
       // Convert Convex execution state to ExecutionState format
       const executionState: ExecutionState = {
@@ -209,7 +224,7 @@ export function useSessionExecution(sessionId: SessionId) {
     return () => {
       managerRef.current = null;
     };
-  }, [sessionId, nodeMap, persistedExecutionState, createExecutionState, dataMap, allComponents]);
+  }, [sessionId, nodeMap, persistedExecutionState, createExecutionState, dataMap, allComponents, actionHistory]);
 
   const handleContinue = useCallback(async (nodeInstanceId: NodeInstanceId, data?: any) => {
     if (managerRef.current) {

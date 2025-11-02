@@ -19,6 +19,55 @@ export class PageProcessor implements PageProcessorInterface {
     this.getDataMap = getDataMap;
   }
 
+  setAIProcessorRef(aiProcessor: any) {
+    this.aiProcessorRef = aiProcessor;
+  }
+
+  /**
+   * Check if a data-id is pending or processing in queues
+   */
+  isDataIdPending(dataId: string): boolean {
+    // Check if AI processor has this data-id pending
+    if (this.aiProcessorRef?.isDataIdPending?.(dataId)) {
+      return true;
+    }
+    
+    // Page processor doesn't write to data-ids directly, but can check for page-id conflicts
+    // For now, return false as page queue is by page-id, not data-id
+    return false;
+  }
+
+  /**
+   * Reconstruct queue from action history (for crash recovery)
+   */
+  reconstructQueue(actionHistory: any[]) {
+    this.pageQueue.clear();
+    
+    // Find all enqueued or processing Page actions
+    const queueEntries = actionHistory.filter(
+      entry => entry.action?.type === "page" && 
+      (entry.status === "enqueued" || entry.status === "processing")
+    );
+    
+    for (const entry of queueEntries) {
+      const qid = entry.qid || entry.action?.["page-id"];
+      if (!qid) continue;
+      
+      this.pageQueue.set(qid, {
+        "node-instance-id": entry.nodeInstanceId,
+        status: entry.status,
+        "queue-order": entry.queueOrder || 0,
+        qid,
+        action: entry.action,
+      });
+      
+      // Update queue order
+      if (entry.queueOrder && entry.queueOrder > this.queueOrder) {
+        this.queueOrder = entry.queueOrder;
+      }
+    }
+  }
+
   async process(node: NodeObject, nodeInstanceId: NodeInstanceId, engine: ExecutionEngine): Promise<void> {
     const nodeMap = engine.getNodeMap();
     if (!nodeMap) {
@@ -28,7 +77,20 @@ export class PageProcessor implements PageProcessorInterface {
     // Get all data KV entries for the session
     const dataMap = this.getDataMap();
 
-    // Resolve interpolations in props
+    // Extract data dependencies from interpolation BEFORE resolution
+    const { extractDataIds } = await import("../../data/dataDependencyHelper");
+    const requiredDataIds = extractDataIds(node.props);
+    
+    // Check if any required data-ids are pending/processing
+    let isBlockedByDependency = false;
+    for (const dataId of requiredDataIds) {
+      if (this.isDataIdPending(dataId)) {
+        isBlockedByDependency = true;
+        break;
+      }
+    }
+    
+    // Resolve interpolations in props (after checking dependencies)
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);
 
     // Extract page-id from component props
@@ -40,10 +102,12 @@ export class PageProcessor implements PageProcessorInterface {
     // Create queue ID
     const qid = pageId;
     
-    // Check for pending/processing entries with same page-id
-    const isBlocked = Array.from(this.pageQueue.values()).some(
+    // Check for pending/processing entries with same page-id (FIFO serialization)
+    const isBlockedByPageId = Array.from(this.pageQueue.values()).some(
       entry => entry.qid === qid && (entry.status === "pending" || entry.status === "processing")
     );
+    
+    const isBlocked = isBlockedByDependency || isBlockedByPageId;
 
     if (isBlocked) {
       // Queue with pending status
@@ -79,8 +143,8 @@ export class PageProcessor implements PageProcessorInterface {
         await engine.scheduleNextNode(nextNodeId);
       }
 
-      // Process queued action
-      await this.processQueuedAction(nodeInstanceId, engine);
+      // Wait for blocking data to be ready, then process
+      await this.processQueuedAction(nodeInstanceId, node, engine);
     } else {
       // Process immediately
       await this.executePage(nodeInstanceId, pageId, resolvedProps, engine);
@@ -239,19 +303,51 @@ export class PageProcessor implements PageProcessorInterface {
     return current;
   }
 
-  private async processQueuedAction(nodeInstanceId: NodeInstanceId, engine: ExecutionEngine): Promise<void> {
+  private async processQueuedAction(
+    nodeInstanceId: NodeInstanceId,
+    node: NodeObject,
+    engine: ExecutionEngine
+  ): Promise<void> {
     const queueEntry = Array.from(this.pageQueue.values()).find(
       entry => entry["node-instance-id"] === nodeInstanceId
     );
     
-    if (queueEntry) {
-      await this.executePage(
-        nodeInstanceId,
-        queueEntry.qid,
-        { ops: queueEntry.action.ops },
-        engine
-      );
+    if (!queueEntry) {
+      return;
     }
+    
+    // Wait reactively for all data dependencies to be ready
+    const { extractDataIds } = await import("../../data/dataDependencyHelper");
+    const requiredDataIds = extractDataIds(node.props);
+    
+    // Poll until all dependencies are ready
+    while (true) {
+      let allReady = true;
+      for (const dataId of requiredDataIds) {
+        if (this.isDataIdPending(dataId)) {
+          allReady = false;
+          break;
+        }
+      }
+      
+      if (allReady) {
+        break;
+      }
+      
+      // Wait 100ms before checking again
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    
+    // Now resolve props and execute
+    const dataMap = this.getDataMap();
+    const resolvedProps = resolveAllInterpolations(node.props, dataMap);
+    
+    await this.executePage(
+      nodeInstanceId,
+      queueEntry.qid,
+      resolvedProps,
+      engine
+    );
   }
 }
 

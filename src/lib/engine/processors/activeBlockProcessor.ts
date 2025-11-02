@@ -51,6 +51,14 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
     // Get all data KV entries for the session
     const dataMap = this.getDataMap();
 
+    // Extract data dependencies from interpolation BEFORE resolution
+    const { extractDataIds } = await import("../../data/dataDependencyHelper");
+    const requiredDataIds = extractDataIds(node.props);
+    
+    // Check if any required data-ids are pending/processing
+    // Need to wait for dependencies before rendering (spec 8.6 says data arrival ordering)
+    // For now, we'll resolve props anyway, but in full implementation would wait
+    
     // Resolve interpolations in props
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);
 

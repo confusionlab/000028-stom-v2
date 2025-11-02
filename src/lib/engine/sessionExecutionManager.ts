@@ -79,6 +79,9 @@ export class SessionExecutionManager {
     this.aiProcessor.setDataWriter(this.dataWriter);
 
     this.pageProcessor = new PageProcessor(hooks.appendActionHistory, hooks.upsertPage, hooks.getDataMap);
+    // Set cross-processor references for dependency checking
+    this.pageProcessor.setAIProcessorRef(this.aiProcessor);
+    this.aiProcessor.setPageProcessorRef(this.pageProcessor);
 
     this.branchProcessor = new BranchProcessor(hooks.appendActionHistory, hooks.getDataMap);
 
@@ -139,6 +142,30 @@ export class SessionExecutionManager {
    */
   async continue(nodeInstanceId: NodeInstanceId, data?: any) {
     await this.activeBlockProcessor.continue(nodeInstanceId, data);
+  }
+
+  /**
+   * Check if a data-id is pending or processing in queues
+   */
+  isDataIdPending(dataId: string): boolean {
+    return (
+      this.aiProcessor.isDataIdPending(dataId) ||
+      this.pageProcessor.isDataIdPending(dataId)
+    );
+  }
+
+  /**
+   * Wait reactively for a data-id to be ready (no longer pending/processing)
+   */
+  async waitForDataId(dataId: string, maxWaitMs: number = 30000): Promise<void> {
+    const startTime = Date.now();
+    while (this.isDataIdPending(dataId)) {
+      if (Date.now() - startTime > maxWaitMs) {
+        throw new Error(`Timeout waiting for data-id: ${dataId}`);
+      }
+      // Poll every 100ms
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
   }
 }
 
