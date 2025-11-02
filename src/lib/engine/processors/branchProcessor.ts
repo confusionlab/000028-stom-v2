@@ -81,6 +81,7 @@ export class BranchProcessor implements BranchProcessorInterface {
     // Log action
     if (this.actionHistory) {
       await this.actionHistory({
+        nodeInstanceId,
         status: "success",
         action: {
           type: "branch",
