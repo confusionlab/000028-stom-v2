@@ -3,11 +3,17 @@ import { api } from "../../../convex/_generated/api";
 import type { SessionId, PageId } from "../types";
 
 export function usePage(sessionId: SessionId, pageId: PageId) {
-  return useQuery(api.pages.getPage, { sessionId, pageId });
+  return useQuery(
+    api.pages.getPage,
+    sessionId === "new" ? "skip" : { sessionId, pageId }
+  );
 }
 
 export function useAllPages(sessionId: SessionId) {
-  return useQuery(api.pages.getAllPages, { sessionId });
+  return useQuery(
+    api.pages.getAllPages,
+    sessionId === "new" ? "skip" : { sessionId }
+  );
 }
 
 export function useUpsertPage() {
