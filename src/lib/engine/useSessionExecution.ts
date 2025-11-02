@@ -26,9 +26,12 @@ export function useSessionExecution(sessionId: SessionId) {
   const managerRef = useRef<SessionExecutionManager | null>(null);
   const [managerReady, setManagerReady] = useState(false);
 
-  // LOCAL RUNTIME DATA STORE (separate from Convex)
-  // This is the source of truth during runtime execution
+  // LOCAL RUNTIME STORES (separate from Convex)
+  // These are the source of truth during runtime execution
   const runtimeDataRef = useRef<Map<string, any[]>>(new Map());
+  const runtimeBlockHistoryRef = useRef<any[]>([]);
+  const runtimeActionHistoryRef = useRef<any[]>([]);
+  const runtimeExecutionStateRef = useRef<ExecutionState | null>(null);
 
   // Get hooks
   const appendBlockHistory = useAppendBlockHistory();
@@ -42,6 +45,55 @@ export function useSessionExecution(sessionId: SessionId) {
   const allData = useAllData(sessionId); // Only used for initial restore
   const allComponents = useAllComponents();
   const actionHistory = useActionHistory(sessionId);
+
+  // AUTOSAVE: 30-second throttled save to Convex
+  const autosaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSaveRef = useRef<number>(0);
+  const PENDING_CHANGES_REF = useRef<Set<string>>(new Set()); // Track which stores have pending changes
+
+  const performAutosave = useCallback(async () => {
+    if (!sessionId || sessionId === "new") return;
+    
+    try {
+      // Save Execution State if changed (mutable, uses throttled autosave)
+      if (PENDING_CHANGES_REF.current.has('executionState') && runtimeExecutionStateRef.current) {
+        await updateExecutionState({
+          latestNodeId: runtimeExecutionStateRef.current["latest-node-id"],
+          status: runtimeExecutionStateRef.current.status,
+          completedNodes: runtimeExecutionStateRef.current["completed-nodes"],
+          activeInstances: runtimeExecutionStateRef.current["active-instances"],
+          error: runtimeExecutionStateRef.current.error,
+        });
+      }
+      
+      lastSaveRef.current = Date.now();
+      PENDING_CHANGES_REF.current.clear();
+    } catch (error) {
+      console.error("Autosave failed:", error);
+    }
+  }, [sessionId, updateExecutionState]);
+
+  const scheduleAutosave = useCallback(() => {
+    const now = Date.now();
+    const timeSinceLastSave = now - lastSaveRef.current;
+    const MIN_SAVE_INTERVAL = 30000; // 30 seconds
+    
+    // Clear existing timeout if any
+    if (autosaveTimeoutRef.current) {
+      clearTimeout(autosaveTimeoutRef.current);
+    }
+    
+    if (timeSinceLastSave >= MIN_SAVE_INTERVAL) {
+      // Save immediately if enough time has passed
+      performAutosave();
+    } else {
+      // Schedule save for when enough time has passed
+      const delay = MIN_SAVE_INTERVAL - timeSinceLastSave;
+      autosaveTimeoutRef.current = setTimeout(() => {
+        performAutosave();
+      }, delay);
+    }
+  }, [performAutosave]);
 
   // Load node map from execution state snapshot (for resume) or wait for template loading
   useEffect(() => {
@@ -66,9 +118,9 @@ export function useSessionExecution(sessionId: SessionId) {
     }
   }, [nodeMap, persistedExecutionState]);
 
-  // SYNC RUNTIME DATA STORE from Convex (only on initial load/resume)
+  // SYNC ALL RUNTIME STORES from Convex (only on initial load/resume)
   useEffect(() => {
-    if (!allData) return;
+    if (!allData || !persistedExecutionState) return;
     
     // Populate runtime data store from Convex for initial state
     runtimeDataRef.current.clear();
@@ -76,7 +128,25 @@ export function useSessionExecution(sessionId: SessionId) {
       const instances = dataKV.instances.map(inst => inst.data);
       runtimeDataRef.current.set(dataKV.dataId, instances);
     });
-  }, [allData]);
+    
+    // TODO: Load block history from Convex query when available
+    runtimeBlockHistoryRef.current = [];
+    
+    // TODO: Load action history from Convex query when available
+    runtimeActionHistoryRef.current = [];
+    
+    // Populate runtime execution state from Convex
+    runtimeExecutionStateRef.current = {
+      "session-id": sessionId,
+      "node-map-id": persistedExecutionState.nodeMapSnapshot.nodeMapId,
+      "started-at": new Date().toISOString(),
+      "latest-node-id": persistedExecutionState.latestNodeId || undefined,
+      status: persistedExecutionState.status,
+      "completed-nodes": persistedExecutionState.completedNodes,
+      "active-instances": persistedExecutionState.activeInstances,
+      error: persistedExecutionState.error,
+    };
+  }, [allData, persistedExecutionState, sessionId]);
 
   // Track if execution has been initialized to prevent re-initialization
   const executionInitializedRef = useRef<{ sessionId: SessionId; nodeMapId: string } | null>(null);
@@ -137,6 +207,14 @@ export function useSessionExecution(sessionId: SessionId) {
         component: string;
         props: Record<string, any>;
       }) => {
+        // Add to local runtime store
+        const entry = {
+          ...params,
+          timestamp: new Date().toISOString(),
+        };
+        runtimeBlockHistoryRef.current.push(entry);
+        
+        // Append-only stores: save immediately (no throttling needed)
         await appendBlockHistory({
           sessionId: sessionId as any,
           ...params,
@@ -155,6 +233,15 @@ export function useSessionExecution(sessionId: SessionId) {
           console.warn("appendActionHistory called without nodeInstanceId");
           return;
         }
+        
+        // Add to local runtime store
+        const entry = {
+          ...params,
+          timestamp: new Date().toISOString(),
+        };
+        runtimeActionHistoryRef.current.push(entry);
+        
+        // Append-only stores: save immediately (no throttling needed)
         await appendActionHistory({
           sessionId: sessionId as any,
           nodeInstanceId: params.nodeInstanceId,
@@ -181,16 +268,16 @@ export function useSessionExecution(sessionId: SessionId) {
         nodeInstanceId: NodeInstanceId;
         data: any;
       }) => {
-        // Write to Convex for persistence
+        // Update local runtime data store immediately
+        const existingInstances = runtimeDataRef.current.get(params.dataId) || [];
+        const newInstances = [...existingInstances, params.data];
+        runtimeDataRef.current.set(params.dataId, newInstances);
+        
+        // Append-only stores: save immediately (no throttling needed)
         await appendData({
           ...params,
           sessionId: params.sessionId as any,
         });
-        
-        // Update local runtime data store immediately (optimistic)
-        const existingInstances = runtimeDataRef.current.get(params.dataId) || [];
-        const newInstances = [...existingInstances, params.data];
-        runtimeDataRef.current.set(params.dataId, newInstances);
       },
     };
 
@@ -203,14 +290,11 @@ export function useSessionExecution(sessionId: SessionId) {
         },
         onStateChange: async (state) => {
           setExecutionState(state);
-          // Persist to Convex
-          await updateExecutionState({
-            latestNodeId: state["latest-node-id"],
-            status: state.status,
-            completedNodes: state["completed-nodes"],
-            activeInstances: state["active-instances"],
-            error: state.error,
-          });
+          // Update local runtime store
+          runtimeExecutionStateRef.current = state;
+          // Mark as changed and schedule autosave
+          PENDING_CHANGES_REF.current.add('executionState');
+          scheduleAutosave();
         },
         onError: (error) => {
           console.error("Session execution error:", error);
@@ -291,7 +375,7 @@ export function useSessionExecution(sessionId: SessionId) {
         setManagerReady(false);
       }
     };
-  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, allComponents, actionHistory, appendBlockHistory, appendActionHistory, aiAction, upsertPage, appendData, updateExecutionState]);
+  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, allComponents, actionHistory, appendBlockHistory, appendActionHistory, aiAction, upsertPage, appendData, updateExecutionState, scheduleAutosave]);
 
   // Poll queue and processor state for observability
   useEffect(() => {
@@ -317,6 +401,15 @@ export function useSessionExecution(sessionId: SessionId) {
     if (managerRef.current) {
       await managerRef.current.continue(nodeInstanceId, data);
     }
+  }, []);
+
+  // Cleanup autosave on unmount
+  useEffect(() => {
+    return () => {
+      if (autosaveTimeoutRef.current) {
+        clearTimeout(autosaveTimeoutRef.current);
+      }
+    };
   }, []);
 
   return {
