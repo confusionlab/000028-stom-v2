@@ -29,35 +29,118 @@ This project implements a complex runtime system for executing node-based workfl
 ### Frontend (`/src/lib`)
 - `types.ts` - Core TypeScript type definitions
 - `engine/` - Execution engine and processors
-- `stores/` - Convex reactive stores
+  - `executionEngine.ts` - Core execution orchestrator
+  - `nodeFunnel.ts` - Node routing and instance generation
+  - `processors/` - Node type processors (ActiveBlock, AI, Page, Branch)
+- `stores/` - Convex reactive stores (all stores implemented)
 - `data/` - Data handling utilities
-- `components/` - UI components (to be implemented)
+  - `dataWriter.ts` - Data validation and storage (partial)
+  - `interpolationHelper.ts` - Interpolation resolution (complete)
+- `components/` - UI components
+  - `ComponentMapper.tsx` - Component routing
+  - `ui/` - Base UI components (TextSimple, TextHeading, TextInput, CardsSingleSelect)
+  - `registry/` - Component registry JSON definitions
 
 ### Next.js App (`/app`)
 - `layout.tsx` - Root layout with auth providers
-- `page.tsx` - Home page
+- `page.tsx` - Home page with session list
+- `sessions/[id]/page.tsx` - Session page (basic implementation)
+
+### Templates (`/src/templates`)
+- `simple-flow.json` - Simple flow template
+- `journal-flow.json` - Journal flow template
+- `branch-example.json` - Branch example template
 
 ## Current Status
 
-### ✅ Completed
-1. Project structure and dependencies
-2. Convex schema and backend functions
-3. Clerk authentication configuration
-4. Convex stores for data persistence
-5. Execution engine architecture
-6. Type definitions
-7. Interpolation helper utilities
+### ✅ Fully Implemented
+1. **Backend Infrastructure**
+   - Convex database schema (all tables)
+   - Convex backend functions (users, sessions, executionStates, dataKV, blockHistory, actionHistory, pages, componentRegistry, ai)
+   - Clerk authentication integration
 
-### 🚧 In Progress
-- Renderer and UI components
-- Session pages
-- Templates and component registry
+2. **Core Engine Architecture**
+   - ExecutionEngine class structure
+   - NodeFunnel routing logic
+   - All 4 processor classes (ActiveBlockProcessor, AIProcessor, PageProcessor, BranchProcessor)
+   - Processor type interfaces
 
-### 📋 To Do
-- Development tools (observability, editor)
-- Component implementations
-- Template definitions
-- Full execution flow
+3. **Data Layer**
+   - All Convex stores implemented (9 stores)
+   - InterpolationHelper (complete with relative/absolute path conversion)
+   - DataWriter class structure (missing schema validation)
+
+4. **UI Components (Basic)**
+   - TextSimple, TextHeading, TextInput, CardsSingleSelect components
+   - ComponentMapper for component routing
+   - Component registry JSON files (8 components)
+
+5. **Templates**
+   - 3 template JSON files with node-map definitions
+
+6. **Pages**
+   - Home page with session list
+   - Session page basic structure (displays history)
+
+### 🚧 Partially Implemented
+1. **Processors** - Basic structure exists but missing:
+   - Full queue management (AI Queue, Page Queue)
+   - Reactive waiting for data dependencies
+   - Per-resource FIFO serialization
+   - Complete queue order handling
+   - Data dependency resolution
+
+2. **ExecutionEngine Integration**
+   - ExecutionEngine exists but not connected to session page
+   - State persistence callbacks incomplete
+   - Crash recovery not implemented
+
+3. **ActiveBlockProcessor**
+   - Missing `continue()` mechanism
+   - No active block state tracking
+   - Data writing flow incomplete
+
+4. **DataWriter**
+   - Missing schema validation (ajv integration)
+   - Relative to absolute path conversion incomplete
+
+5. **Session Page**
+   - Displays block history but doesn't run ExecutionEngine
+   - No active block rendering
+   - No execution flow integration
+
+6. **Components**
+   - Missing CardsMultiSelect component
+   - Components don't integrate with processor continue() flow
+
+### ❌ Not Implemented
+1. **Renderer** (Spec 8.6)
+   - No Renderer component
+   - Missing timeline composition (BlockHistory + ActiveBlock)
+   - No pending/active/snapshot state management
+   - No scrolling, focus, animation policies
+   - No opacity transitions
+   - No keyboard shortcuts (Enter, Cmd/Ctrl+Enter)
+
+2. **Execution Flow Integration**
+   - ExecutionEngine not wired to session page
+   - No active block state management
+   - Processors don't fully connect to stores
+   - Missing queue reactive waiting
+
+3. **Crash Recovery**
+   - Queue reconstruction from Action History
+   - State recovery on session resume
+
+4. **Development Tools**
+   - Observability tool (keyboard shortcut, panels for node map, history, data KV)
+   - Node Map Editor (`/editor` route with ReactFlow)
+
+5. **Advanced Features**
+   - Draft.js integration for rich text input
+   - Schema validation with ajv
+   - Component registry runtime resolution
+   - Node map snapshot on session creation
 
 ## Getting Started
 
