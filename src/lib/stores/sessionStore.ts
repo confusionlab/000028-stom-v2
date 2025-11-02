@@ -7,7 +7,7 @@ export function useSessions(userId: string, status?: "running" | "completed" | "
 }
 
 export function useSession(sessionId: SessionId) {
-  return useQuery(api.sessions.getSession, { sessionId });
+  return useQuery(api.sessions.getSession, sessionId === "new" ? "skip" : { sessionId });
 }
 
 export function useCreateSession() {

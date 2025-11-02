@@ -1,22 +1,47 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { useSession } from "@/lib/stores/sessionStore";
+import { useSession, useCreateSession } from "@/lib/stores/sessionStore";
 import { useBlockHistory } from "@/lib/stores/blockHistoryStore";
-import { useData } from "@/lib/stores/dataKVStore";
+import { useAllData } from "@/lib/stores/dataKVStore";
 import { ComponentMapper } from "@/components/ComponentMapper";
+import { useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import type { NodeMap } from "@/lib/types";
 
 export default function SessionPage() {
   const params = useParams();
+  const router = useRouter();
   const sessionId = params.id as string;
   const { isLoaded } = useAuth();
+  const currentUser = useQuery(api.users.getCurrentUser);
+  const createSession = useCreateSession();
 
+  // Handle "new" session creation
+  useEffect(() => {
+    if (sessionId === "new" && currentUser?._id && createSession) {
+      createSession({
+        userId: currentUser._id,
+        nodeMapId: "simple-flow-1",
+        metadata: {
+          title: "New Session",
+          templateName: "Simple Flow",
+          nodeCount: 3,
+        },
+      }).then((newSessionId) => {
+        router.replace(`/sessions/${newSessionId}`);
+      }).catch((error) => {
+        console.error("Failed to create session:", error);
+      });
+    }
+  }, [sessionId, currentUser?._id, createSession, router]);
+
+  // Skip queries for "new" session - they will return null anyway since "new" is not a valid ID
   const session = useSession(sessionId);
   const blockHistory = useBlockHistory(sessionId);
-  const allData = useData(sessionId);
+  const allData = useAllData(sessionId);
 
   const [nodeMap, setNodeMap] = useState<NodeMap | null>(null);
 
@@ -31,10 +56,19 @@ export default function SessionPage() {
     }
   }, [session?.nodeMapId]);
 
-  if (!isLoaded) {
+  if (!isLoaded || (sessionId === "new" && !currentUser)) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <p className="text-gray-600">Loading...</p>
+      </div>
+    );
+  }
+
+  // Show loading while creating new session
+  if (sessionId === "new") {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p className="text-gray-600">Creating new session...</p>
       </div>
     );
   }
