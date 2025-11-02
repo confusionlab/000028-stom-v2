@@ -174,10 +174,15 @@ export class AIProcessor implements AIProcessorInterface {
     });
 
     try {
-      // Call AI action
+      // Call AI action - convert kebab-case to camelCase for Convex action
       const outputSchema = props.outputSchema;
       const response = await this.aiAction({
-        request: action.request,
+        request: {
+          userPrompt: action.request["user-prompt"],
+          systemPromptTemplate: action.request["system-prompt-template"],
+          vars: action.request.vars,
+          model: action.request.model,
+        },
         outputSchema,
       });
 
