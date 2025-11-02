@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Authenticated, Unauthenticated } from "convex/react";
+import { SignInButton, UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { SessionsList } from "@/components/SessionsList";
 
@@ -24,12 +25,15 @@ export default function Home() {
               <h2 className="text-2xl font-bold text-black dark:text-zinc-50">
                 Your Sessions
               </h2>
-              <Link 
-                href="/sessions/new"
-                className="rounded-lg bg-blue-500 px-4 py-2 text-white transition-colors hover:bg-blue-600"
-              >
-                New Session
-              </Link>
+              <div className="flex gap-4 items-center">
+                <Link 
+                  href="/sessions/new"
+                  className="rounded-lg bg-blue-500 px-4 py-2 text-white transition-colors hover:bg-blue-600"
+                >
+                  New Session
+                </Link>
+                <UserButton />
+              </div>
             </div>
             <SessionsList />
           </div>
@@ -40,9 +44,7 @@ export default function Home() {
             <p className="text-lg text-zinc-600 dark:text-zinc-400">
               Please sign in to continue.
             </p>
-            <p className="text-sm text-zinc-500 dark:text-zinc-500">
-              Authentication configuration required.
-            </p>
+            <SignInButton />
           </div>
         </Unauthenticated>
       </div>
