@@ -118,10 +118,8 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
       };
     }
 
-    // Clear active block
-    this.onActiveBlockChange?.(null);
-
     // Add to block history with final props (which includes response path for inputs)
+    // Do this BEFORE clearing active block to prevent blank flash
     if (this.blockHistory) {
       await this.blockHistory({
         nodeInstanceId,
@@ -130,6 +128,11 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
         props: finalProps,
       });
     }
+
+    // Clear active block AFTER adding to history
+    // The renderer will detect the block in history and stop rendering it as active,
+    // creating a seamless transition from active to snapshot
+    this.onActiveBlockChange?.(null);
 
     // Complete the node
     const nextNodeId = node["next-node"];

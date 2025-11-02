@@ -61,6 +61,11 @@ export const Renderer: React.FC<RendererProps> = ({
       index: number;
     }> = [];
 
+    // Build a set of nodeInstanceIds that exist in history
+    const historyNodeInstanceIds = new Set(
+      historyEntries.map((entry) => entry.nodeInstanceId)
+    );
+
     // Add all history entries as snapshots
     historyEntries.forEach((entry: any, index: number) => {
       timelineEntries.push({
@@ -73,8 +78,9 @@ export const Renderer: React.FC<RendererProps> = ({
       });
     });
 
-    // Add active block if present
-    if (activeBlock) {
+    // Add active block if present AND not already in history
+    // This prevents the blank flash - once a block is in history, we don't show it as active anymore
+    if (activeBlock && !historyNodeInstanceIds.has(activeBlock["node-instance-id"])) {
       const activeIndex = timelineEntries.length;
       timelineEntries.push({
         nodeInstanceId: activeBlock["node-instance-id"],
