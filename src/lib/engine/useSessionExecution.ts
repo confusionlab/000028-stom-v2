@@ -95,6 +95,22 @@ export function useSessionExecution(sessionId: SessionId) {
     }
   }, [performAutosave]);
 
+  // Force immediate save (bypasses throttle, used when navigating away)
+  const forceSave = useCallback(async () => {
+    if (!sessionId || sessionId === "new") return;
+    
+    // Clear any pending scheduled save
+    if (autosaveTimeoutRef.current) {
+      clearTimeout(autosaveTimeoutRef.current);
+      autosaveTimeoutRef.current = null;
+    }
+    
+    // Save immediately if there are pending changes
+    if (PENDING_CHANGES_REF.current.size > 0) {
+      await performAutosave();
+    }
+  }, [sessionId, performAutosave]);
+
   // Load node map from execution state snapshot (for resume) or wait for template loading
   useEffect(() => {
     if (persistedExecutionState?.nodeMapSnapshot) {
@@ -403,14 +419,56 @@ export function useSessionExecution(sessionId: SessionId) {
     }
   }, []);
 
-  // Cleanup autosave on unmount
+  // Cleanup autosave on unmount - save immediately if there are pending changes
   useEffect(() => {
+    // Store forceSave in a ref so it's available in cleanup
+    const forceSaveRef = forceSave;
+    
     return () => {
+      // Clear any pending scheduled save
       if (autosaveTimeoutRef.current) {
         clearTimeout(autosaveTimeoutRef.current);
       }
+      
+      // Force immediate save if there are pending changes (for client-side navigation)
+      if (PENDING_CHANGES_REF.current.size > 0) {
+        forceSaveRef().catch((error) => {
+          console.error("Failed to save on unmount:", error);
+        });
+      }
     };
-  }, []);
+  }, [forceSave]);
+
+  // Handle browser navigation (closing tab, refreshing, etc.) - save before leaving
+  useEffect(() => {
+    // Use visibilitychange for better async support (fires when page becomes hidden)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden" && PENDING_CHANGES_REF.current.size > 0) {
+        // Force immediate save when page becomes hidden
+        forceSave().catch((error) => {
+          console.error("Failed to save on visibility change:", error);
+        });
+      }
+    };
+
+    // Fallback to beforeunload for older browsers or additional coverage
+    const handleBeforeUnload = () => {
+      if (PENDING_CHANGES_REF.current.size > 0) {
+        // Force immediate save (can't reliably await in beforeunload, but we try)
+        forceSave().catch((error) => {
+          console.error("Failed to save before unload:", error);
+        });
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [forceSave]);
 
   return {
     activeBlock,
