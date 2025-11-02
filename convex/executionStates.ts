@@ -17,7 +17,18 @@ export const createExecutionState = mutation({
     }),
   },
   handler: async (ctx, args) => {
-    await ctx.db.insert("executionStates", {
+    // Check if execution state already exists for this session
+    const existing = await ctx.db
+      .query("executionStates")
+      .withIndex("sessionId", (q) => q.eq("sessionId", args.sessionId))
+      .first();
+    
+    if (existing) {
+      console.warn(`Execution state already exists for session ${args.sessionId}`);
+      return existing._id;
+    }
+    
+    const id = await ctx.db.insert("executionStates", {
       sessionId: args.sessionId,
       nodeMapSnapshot: args.nodeMapSnapshot,
       latestNodeId: args.nodeMapSnapshot.firstNode,
@@ -26,6 +37,8 @@ export const createExecutionState = mutation({
       activeInstances: [],
       updatedAt: Date.now(),
     });
+    
+    return id;
   },
 });
 

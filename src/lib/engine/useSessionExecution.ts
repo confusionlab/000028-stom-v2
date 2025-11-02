@@ -166,6 +166,118 @@ export function useSessionExecution(sessionId: SessionId) {
 
   // Track if execution has been initialized to prevent re-initialization
   const executionInitializedRef = useRef<{ sessionId: SessionId; nodeMapId: string } | null>(null);
+  const initializationInProgressRef = useRef<boolean>(false);
+
+  // Store callbacks in refs to avoid recreating the manager
+  const onActiveBlockChangeRef = useRef<((block: ActiveBlock | null) => void) | undefined>(undefined);
+  const onStateChangeRef = useRef<((state: ExecutionState) => void) | undefined>(undefined);
+  const onErrorRef = useRef<((error: Error) => void) | undefined>(undefined);
+
+  // Create stable callbacks that read from refs
+  const onActiveBlockChange = useCallback((block: ActiveBlock | null) => {
+    onActiveBlockChangeRef.current?.(block);
+  }, []);
+
+  const onStateChange = useCallback((state: ExecutionState) => {
+    onStateChangeRef.current?.(state);
+  }, []);
+
+  const onError = useCallback((error: Error) => {
+    onErrorRef.current?.(error);
+  }, []);
+
+  // Update refs on each render with latest values
+  onActiveBlockChangeRef.current = (block: ActiveBlock | null) => {
+    setActiveBlock(block);
+  };
+
+  onStateChangeRef.current = (state: ExecutionState) => {
+    setExecutionState(state);
+    // Update local runtime store
+    runtimeExecutionStateRef.current = state;
+    // Mark as changed and schedule autosave
+    PENDING_CHANGES_REF.current.add('executionState');
+    scheduleAutosave();
+  };
+
+  onErrorRef.current = (error: Error) => {
+    console.error("Session execution error:", error);
+  };
+
+  // Store hook functions in refs to avoid recreating the manager
+  const hooksRef = useRef<any>(null);
+  
+  // Create stable hooks object that reads from refs
+  const hooks = useMemo(() => {
+    if (!hooksRef.current) {
+      hooksRef.current = {
+        getDataMap: () => {
+          return runtimeDataRef.current;
+        },
+        getSchema: async (schemaRef: string) => {
+          if (!allComponents) return null;
+          const parts = schemaRef.split(":");
+          const componentKey = parts[0];
+          const schemaType = parts[1];
+          const component = allComponents.find((c) => c.componentKey === componentKey);
+          if (!component) return null;
+          if (schemaType === "outputSchema") {
+            return component.capabilities?.usesAI?.outputSchema || null;
+          }
+          return component.inputDataSchema || null;
+        },
+        appendBlockHistory: async (params: any) => {
+          const entry = { ...params, timestamp: new Date().toISOString() };
+          runtimeBlockHistoryRef.current.push(entry);
+          await appendBlockHistory({ sessionId: sessionId as any, ...params });
+        },
+        appendActionHistory: async (params: any) => {
+          if (!params.nodeInstanceId) {
+            console.warn("appendActionHistory called without nodeInstanceId");
+            return;
+          }
+          const entry = { ...params, timestamp: new Date().toISOString() };
+          runtimeActionHistoryRef.current.push(entry);
+          await appendActionHistory({
+            sessionId: sessionId as any,
+            nodeInstanceId: params.nodeInstanceId,
+            status: params.status,
+            error: params.error,
+            qid: params.qid,
+            queueOrder: params.queueOrder,
+            action: params.action,
+          });
+        },
+        aiAction: async (params: any) => {
+          return await aiAction(params);
+        },
+        upsertPage: async (params: any) => {
+          await upsertPage({ ...params, sessionId: params.sessionId as any });
+        },
+        appendData: async (params: any) => {
+          const existingInstances = runtimeDataRef.current.get(params.dataId) || [];
+          const newInstances = [...existingInstances, params.data];
+          runtimeDataRef.current.set(params.dataId, newInstances);
+          await appendData({ ...params, sessionId: params.sessionId as any });
+        },
+      };
+    } else {
+      // Update ref-based properties on each render
+      hooksRef.current.getSchema = async (schemaRef: string) => {
+        if (!allComponents) return null;
+        const parts = schemaRef.split(":");
+        const componentKey = parts[0];
+        const schemaType = parts[1];
+        const component = allComponents.find((c) => c.componentKey === componentKey);
+        if (!component) return null;
+        if (schemaType === "outputSchema") {
+          return component.capabilities?.usesAI?.outputSchema || null;
+        }
+        return component.inputDataSchema || null;
+      };
+    }
+    return hooksRef.current;
+  }, [allComponents, sessionId, appendBlockHistory, appendActionHistory, aiAction, upsertPage, appendData]);
 
   // Initialize SessionExecutionManager
   useEffect(() => {
@@ -183,138 +295,19 @@ export function useSessionExecution(sessionId: SessionId) {
       return;
     }
 
-    // Create schema resolver function
-    const getSchema = async (schemaRef: string): Promise<any | null> => {
-      // Schema ref format: "component-id@version" (defaults to inputDataSchema for inputs)
-      // For AI: "component-id@version:outputSchema"
-      // For Input: "component-id@version" (implies inputDataSchema)
-      
-      if (!allComponents) return null;
-      
-      const parts = schemaRef.split(":");
-      const componentKey = parts[0];
-      const schemaType = parts[1]; // "outputSchema" or undefined
-      
-      // Find component in registry
-      const component = allComponents.find(
-        (c) => c.componentKey === componentKey
-      );
-      
-      if (!component) return null;
-      
-      // Extract schema type if specified
-      if (schemaType === "outputSchema") {
-        return component.capabilities?.usesAI?.outputSchema || null;
-      }
-      
-      // Default to inputDataSchema for input nodes
-      return component.inputDataSchema || null;
-    };
-
-    const hooks = {
-      getDataMap: () => {
-        // Return runtime data store (always current, separate from Convex reads)
-        return runtimeDataRef.current;
-      },
-      getSchema,
-      appendBlockHistory: async (params: {
-        nodeInstanceId: NodeInstanceId;
-        type: "display" | "input";
-        component: string;
-        props: Record<string, any>;
-      }) => {
-        // Add to local runtime store
-        const entry = {
-          ...params,
-          timestamp: new Date().toISOString(),
-        };
-        runtimeBlockHistoryRef.current.push(entry);
-        
-        // Append-only stores: save immediately (no throttling needed)
-        await appendBlockHistory({
-          sessionId: sessionId as any,
-          ...params,
-        });
-      },
-      appendActionHistory: async (params: {
-        nodeInstanceId?: NodeInstanceId;
-        status: "enqueued" | "processing" | "success" | "error";
-        error?: string;
-        qid?: string;
-        queueOrder?: number;
-        action: any;
-      }) => {
-        // nodeInstanceId should always be provided by processors
-        if (!params.nodeInstanceId) {
-          console.warn("appendActionHistory called without nodeInstanceId");
-          return;
-        }
-        
-        // Add to local runtime store
-        const entry = {
-          ...params,
-          timestamp: new Date().toISOString(),
-        };
-        runtimeActionHistoryRef.current.push(entry);
-        
-        // Append-only stores: save immediately (no throttling needed)
-        await appendActionHistory({
-          sessionId: sessionId as any,
-          nodeInstanceId: params.nodeInstanceId,
-          status: params.status,
-          error: params.error,
-          qid: params.qid,
-          queueOrder: params.queueOrder,
-          action: params.action,
-        });
-      },
-      aiAction: async (params: { request: any; outputSchema?: any }) => {
-        return await aiAction(params);
-      },
-      upsertPage: async (params: { sessionId: SessionId; pageId: string; doc: any }) => {
-        await upsertPage({
-          ...params,
-          sessionId: params.sessionId as any,
-        });
-      },
-      appendData: async (params: {
-        sessionId: SessionId;
-        dataId: string;
-        schemaRef: string;
-        nodeInstanceId: NodeInstanceId;
-        data: any;
-      }) => {
-        // Update local runtime data store immediately
-        const existingInstances = runtimeDataRef.current.get(params.dataId) || [];
-        const newInstances = [...existingInstances, params.data];
-        runtimeDataRef.current.set(params.dataId, newInstances);
-        
-        // Append-only stores: save immediately (no throttling needed)
-        await appendData({
-          ...params,
-          sessionId: params.sessionId as any,
-        });
-      },
-    };
+    // Check if initialization is already in progress (prevents race condition in Strict Mode)
+    if (initializationInProgressRef.current) {
+      return;
+    }
+    initializationInProgressRef.current = true;
 
     const manager = new SessionExecutionManager(
       sessionId,
       hooks,
       {
-        onActiveBlockChange: (block) => {
-          setActiveBlock(block);
-        },
-        onStateChange: async (state) => {
-          setExecutionState(state);
-          // Update local runtime store
-          runtimeExecutionStateRef.current = state;
-          // Mark as changed and schedule autosave
-          PENDING_CHANGES_REF.current.add('executionState');
-          scheduleAutosave();
-        },
-        onError: (error) => {
-          console.error("Session execution error:", error);
-        },
+        onActiveBlockChange,
+        onStateChange,
+        onError,
       }
     );
 
@@ -350,12 +343,16 @@ export function useSessionExecution(sessionId: SessionId) {
         error: persistedExecutionState.error,
       };
       // Resume with snapshot node map (immutable)
-      manager.resume(executionState, nodeMap).catch((error) => {
-        console.error("Failed to resume execution:", error);
-      });
-      
-      // Mark as initialized
-      executionInitializedRef.current = initializationKey;
+      manager.resume(executionState, nodeMap)
+        .then(() => {
+          // Mark as initialized after successful resume
+          executionInitializedRef.current = initializationKey;
+          initializationInProgressRef.current = false;
+        })
+        .catch((error) => {
+          console.error("Failed to resume execution:", error);
+          initializationInProgressRef.current = false;
+        });
     } else {
       // Create execution state first, then start
       createExecutionState({
@@ -368,14 +365,19 @@ export function useSessionExecution(sessionId: SessionId) {
         },
       }).then(() => {
         // Start new execution
-        manager.start(nodeMap).catch((error) => {
-          console.error("Failed to start execution:", error);
-        });
-        
-        // Mark as initialized
-        executionInitializedRef.current = initializationKey;
+        manager.start(nodeMap)
+          .then(() => {
+            // Mark as initialized after successful start
+            executionInitializedRef.current = initializationKey;
+            initializationInProgressRef.current = false;
+          })
+          .catch((error) => {
+            console.error("Failed to start execution:", error);
+            initializationInProgressRef.current = false;
+          });
       }).catch((error) => {
         console.error("Failed to create execution state:", error);
+        initializationInProgressRef.current = false;
       });
     }
 
@@ -388,10 +390,11 @@ export function useSessionExecution(sessionId: SessionId) {
       ) {
         managerRef.current = null;
         executionInitializedRef.current = null;
+        initializationInProgressRef.current = false;
         setManagerReady(false);
       }
     };
-  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, allComponents, actionHistory, appendBlockHistory, appendActionHistory, aiAction, upsertPage, appendData, updateExecutionState, scheduleAutosave]);
+  }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, actionHistory]);
 
   // Poll queue and processor state for observability
   useEffect(() => {
