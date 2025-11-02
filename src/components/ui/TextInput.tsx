@@ -66,15 +66,20 @@ export const TextInput: React.FC<TextInputProps> = ({
       }}
     >
       <p className="text-gray-600 dark:text-gray-400 mb-2">{prompt}</p>
-      <textarea
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={handleKeyDown}
-        className="w-full px-4 py-3 text-lg text-gray-800 dark:text-gray-200 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-        placeholder="Type your response..."
-        rows={4}
-        autoFocus
-      />
+      <div data-1p-ignore>
+        <textarea
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          className="w-full px-4 py-3 text-lg text-gray-800 dark:text-gray-200 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+          placeholder="Type your response..."
+          rows={4}
+          autoFocus
+          autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+        />
+      </div>
       <button
         onClick={handleSubmit}
         disabled={!value.trim()}
