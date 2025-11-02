@@ -11,12 +11,14 @@ export class AIProcessor implements AIProcessorInterface {
   private actionHistory: any;
   private aiAction: any;
   private dataWriter: DataWriter | null = null;
+  private getDataMap: () => Map<string, any[]>;
   private aiQueue: Map<string, any> = new Map();
   private queueOrder = 0;
 
-  constructor(actionHistoryHook: any, aiActionHook: any) {
+  constructor(actionHistoryHook: any, aiActionHook: any, getDataMap: () => Map<string, any[]>) {
     this.actionHistory = actionHistoryHook;
     this.aiAction = aiActionHook;
+    this.getDataMap = getDataMap;
   }
 
   setDataWriter(dataWriter: DataWriter) {
@@ -30,7 +32,7 @@ export class AIProcessor implements AIProcessorInterface {
     }
 
     // Get all data KV entries for the session
-    const dataMap = new Map();
+    const dataMap = this.getDataMap();
 
     // Resolve interpolations in props
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);

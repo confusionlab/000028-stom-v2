@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { SessionExecutionManager } from "./sessionExecutionManager";
 import { useAppendBlockHistory } from "../stores/blockHistoryStore";
 import { useAppendActionHistory } from "../stores/actionHistoryStore";
 import { useAIAction } from "../stores/aiActionStore";
 import { useUpsertPage } from "../stores/pageStore";
 import { useAppendData } from "../stores/dataKVStore";
-import { useExecutionState, useUpdateExecutionState } from "../stores/executionStateStore";
+import { useExecutionState, useUpdateExecutionState, useCreateExecutionState } from "../stores/executionStateStore";
+import { useAllData } from "../stores/dataKVStore";
 import type { NodeMap, ExecutionState, ActiveBlock, NodeInstanceId, SessionId } from "../types";
 
 export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | null) {
@@ -22,13 +23,29 @@ export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | nul
   const upsertPage = useUpsertPage();
   const appendData = useAppendData();
   const updateExecutionState = useUpdateExecutionState(sessionId);
+  const createExecutionState = useCreateExecutionState();
   const persistedExecutionState = useExecutionState(sessionId);
+  const allData = useAllData(sessionId);
+
+  // Build data map from allData for interpolation
+  const dataMap = useMemo(() => {
+    if (!allData) return new Map<string, any[]>();
+    
+    const map = new Map<string, any[]>();
+    allData.forEach((dataKV) => {
+      // Convert instances array to the format expected by interpolation
+      const instances = dataKV.instances.map(inst => inst.data);
+      map.set(dataKV.dataId, instances);
+    });
+    return map;
+  }, [allData]);
 
   // Initialize SessionExecutionManager
   useEffect(() => {
     if (!sessionId || sessionId === "new") return;
 
     const hooks = {
+      getDataMap: () => dataMap,
       appendBlockHistory: async (params: {
         nodeInstanceId: NodeInstanceId;
         type: "display" | "input";
@@ -98,17 +115,39 @@ export function useSessionExecution(sessionId: SessionId, nodeMap: NodeMap | nul
 
     // Load or start execution
     if (nodeMap && persistedExecutionState) {
+      // Convert Convex execution state to ExecutionState format
+      const executionState: ExecutionState = {
+        "session-id": sessionId,
+        "node-map-id": persistedExecutionState.nodeMapSnapshot.nodeMapId,
+        "started-at": new Date().toISOString(), // TODO: Get from session
+        "latest-node-id": persistedExecutionState.latestNodeId,
+        status: persistedExecutionState.status,
+        "completed-nodes": persistedExecutionState.completedNodes,
+        "active-instances": persistedExecutionState.activeInstances,
+        error: persistedExecutionState.error,
+      };
       // Resume existing execution
-      manager.resume(persistedExecutionState, nodeMap).catch(console.error);
+      manager.resume(executionState, nodeMap).catch(console.error);
     } else if (nodeMap) {
-      // Start new execution
-      manager.start(nodeMap).catch(console.error);
+      // Create execution state first, then start
+      createExecutionState({
+        sessionId: sessionId as any,
+        nodeMapSnapshot: {
+          nodeMapId: nodeMap["node-map-id"],
+          firstNode: nodeMap["first-node"],
+          nodes: nodeMap.nodes,
+          metadata: nodeMap.metadata,
+        },
+      }).then(() => {
+        // Start new execution
+        manager.start(nodeMap).catch(console.error);
+      }).catch(console.error);
     }
 
     return () => {
       managerRef.current = null;
     };
-  }, [sessionId, nodeMap, persistedExecutionState]);
+  }, [sessionId, nodeMap, persistedExecutionState, createExecutionState, dataMap]);
 
   const handleContinue = useCallback(async (nodeInstanceId: NodeInstanceId, data?: any) => {
     if (managerRef.current) {

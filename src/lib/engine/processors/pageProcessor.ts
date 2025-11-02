@@ -9,12 +9,14 @@ import { nanoid } from "nanoid";
 export class PageProcessor implements PageProcessorInterface {
   private actionHistory: any;
   private upsertPage: any;
+  private getDataMap: () => Map<string, any[]>;
   private pageQueue: Map<string, any> = new Map();
   private queueOrder = 0;
 
-  constructor(actionHistoryHook: any, upsertPageHook: any) {
+  constructor(actionHistoryHook: any, upsertPageHook: any, getDataMap: () => Map<string, any[]>) {
     this.actionHistory = actionHistoryHook;
     this.upsertPage = upsertPageHook;
+    this.getDataMap = getDataMap;
   }
 
   async process(node: NodeObject, nodeInstanceId: NodeInstanceId, engine: ExecutionEngine): Promise<void> {
@@ -24,7 +26,7 @@ export class PageProcessor implements PageProcessorInterface {
     }
 
     // Get all data KV entries for the session
-    const dataMap = new Map();
+    const dataMap = this.getDataMap();
 
     // Resolve interpolations in props
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);

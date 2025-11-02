@@ -6,9 +6,11 @@ import { useAppendActionHistory } from "../../stores/actionHistoryStore";
 
 export class BranchProcessor implements BranchProcessorInterface {
   private actionHistory: any;
+  private getDataMap: () => Map<string, any[]>;
 
-  constructor(actionHistoryHook: any) {
+  constructor(actionHistoryHook: any, getDataMap: () => Map<string, any[]>) {
     this.actionHistory = actionHistoryHook;
+    this.getDataMap = getDataMap;
   }
 
   async process(node: NodeObject, nodeInstanceId: NodeInstanceId, engine: ExecutionEngine): Promise<void> {
@@ -18,7 +20,7 @@ export class BranchProcessor implements BranchProcessorInterface {
     }
 
     // Get all data KV entries for the session
-    const dataMap = new Map();
+    const dataMap = this.getDataMap();
 
     // Resolve interpolations in props
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);

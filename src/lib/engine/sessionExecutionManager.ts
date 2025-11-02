@@ -37,6 +37,7 @@ export interface SessionExecutionManagerHooks {
     nodeInstanceId: NodeInstanceId;
     data: any;
   }) => Promise<void>;
+  getDataMap: () => Map<string, any[]>;
 }
 
 /**
@@ -68,15 +69,15 @@ export class SessionExecutionManager {
     this.dataWriter = new DataWriter(sessionId, hooks.appendData);
 
     // Create processors
-    this.activeBlockProcessor = new ActiveBlockProcessor(hooks.appendBlockHistory);
+    this.activeBlockProcessor = new ActiveBlockProcessor(hooks.appendBlockHistory, hooks.getDataMap);
     this.activeBlockProcessor.setDataWriter(this.dataWriter);
 
-    this.aiProcessor = new AIProcessor(hooks.appendActionHistory, hooks.aiAction);
+    this.aiProcessor = new AIProcessor(hooks.appendActionHistory, hooks.aiAction, hooks.getDataMap);
     this.aiProcessor.setDataWriter(this.dataWriter);
 
-    this.pageProcessor = new PageProcessor(hooks.appendActionHistory, hooks.upsertPage);
+    this.pageProcessor = new PageProcessor(hooks.appendActionHistory, hooks.upsertPage, hooks.getDataMap);
 
-    this.branchProcessor = new BranchProcessor(hooks.appendActionHistory);
+    this.branchProcessor = new BranchProcessor(hooks.appendActionHistory, hooks.getDataMap);
 
     // Create ExecutionEngine with callbacks
     this.executionEngine = new ExecutionEngine({

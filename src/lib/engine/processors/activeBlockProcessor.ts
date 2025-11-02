@@ -8,12 +8,14 @@ import { DataWriter } from "../../data/dataWriter";
 export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
   private blockHistory: any;
   private dataWriter: DataWriter | null = null;
+  private getDataMap: () => Map<string, any[]>;
   private onContinueCallback?: (nodeInstanceId: NodeInstanceId, data?: any) => void;
   private onActiveBlockChange?: (activeBlock: ActiveBlock | null) => void;
   private pendingContinueResolvers: Map<NodeInstanceId, (data?: any) => void> = new Map();
 
-  constructor(blockHistoryHook: any) {
+  constructor(blockHistoryHook: any, getDataMap: () => Map<string, any[]>) {
     this.blockHistory = blockHistoryHook;
+    this.getDataMap = getDataMap;
   }
 
   setDataWriter(dataWriter: DataWriter) {
@@ -46,9 +48,8 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
       throw new Error("Node map not available");
     }
 
-    // Get all data KV entries for the session (would need to inject this)
-    // TODO: Inject data KV access
-    const dataMap = new Map();
+    // Get all data KV entries for the session
+    const dataMap = this.getDataMap();
 
     // Resolve interpolations in props
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);
