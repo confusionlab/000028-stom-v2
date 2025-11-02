@@ -24,6 +24,7 @@ export function useSessionExecution(sessionId: SessionId) {
   const [aiQueueState, setAiQueueState] = useState<any[]>([]);
   const [pageQueueState, setPageQueueState] = useState<any[]>([]);
   const managerRef = useRef<SessionExecutionManager | null>(null);
+  const [managerReady, setManagerReady] = useState(false);
 
   // Get hooks
   const appendBlockHistory = useAppendBlockHistory();
@@ -206,6 +207,8 @@ export function useSessionExecution(sessionId: SessionId) {
     );
 
     managerRef.current = manager;
+    // Immediately mark manager as ready for polling
+    setManagerReady(true);
 
     // Load or start execution
     if (persistedExecutionState) {
@@ -273,13 +276,14 @@ export function useSessionExecution(sessionId: SessionId) {
       ) {
         managerRef.current = null;
         executionInitializedRef.current = null;
+        setManagerReady(false);
       }
     };
   }, [sessionId, nodeMap?.["node-map-id"], persistedExecutionState?.nodeMapSnapshot?.nodeMapId, createExecutionState, dataMap, allComponents, actionHistory]);
 
   // Poll queue and processor state for observability
   useEffect(() => {
-    if (!managerRef.current || sessionId === "new") return;
+    if (!managerRef.current || sessionId === "new" || !managerReady) return;
 
     const updateState = () => {
       if (managerRef.current) {
@@ -295,7 +299,7 @@ export function useSessionExecution(sessionId: SessionId) {
     // Poll every 200ms for queue updates
     const interval = setInterval(updateState, 200);
     return () => clearInterval(interval);
-  }, [sessionId]);
+  }, [sessionId, managerReady]);
 
   const handleContinue = useCallback(async (nodeInstanceId: NodeInstanceId, data?: any) => {
     if (managerRef.current) {

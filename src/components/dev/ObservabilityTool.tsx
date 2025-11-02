@@ -230,7 +230,7 @@ const BlockHistoryView: React.FC<{ blockHistory: any }> = ({ blockHistory }) => 
 
 // Action History View
 const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) => {
-  if (!actionHistory || actionHistory.length === 0) {
+  if (!actionHistory?.history || actionHistory.history.length === 0) {
     return <div className="text-gray-500 dark:text-gray-400">No action history available</div>;
   }
 
@@ -243,7 +243,7 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
 
   return (
     <div className="space-y-2">
-      {actionHistory.map((action: any, index: number) => (
+      {actionHistory.history.map((action: any, index: number) => (
         <div key={index} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
           <div className="flex items-start justify-between mb-2">
             <div className="flex items-center gap-2">
