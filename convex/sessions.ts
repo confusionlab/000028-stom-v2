@@ -127,3 +127,67 @@ export const updateLatestNodeId = mutation({
   },
 });
 
+// Delete session and all related data
+export const deleteSession = mutation({
+  args: {
+    sessionId: v.id("sessions"),
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    // Verify the session belongs to the user
+    const session = await ctx.db.get(args.sessionId);
+    if (!session || session.userId !== args.userId) {
+      throw new Error("Session not found or unauthorized");
+    }
+
+    // Delete all related data
+    // Execution states
+    const executionStates = await ctx.db
+      .query("executionStates")
+      .withIndex("sessionId", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    for (const state of executionStates) {
+      await ctx.db.delete(state._id);
+    }
+
+    // Data KV
+    const dataKV = await ctx.db
+      .query("dataKV")
+      .withIndex("sessionId_dataId", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    for (const kv of dataKV) {
+      await ctx.db.delete(kv._id);
+    }
+
+    // Block history
+    const blockHistory = await ctx.db
+      .query("blockHistory")
+      .withIndex("sessionId", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    for (const history of blockHistory) {
+      await ctx.db.delete(history._id);
+    }
+
+    // Action history
+    const actionHistory = await ctx.db
+      .query("actionHistory")
+      .withIndex("sessionId", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    for (const history of actionHistory) {
+      await ctx.db.delete(history._id);
+    }
+
+    // Pages
+    const pages = await ctx.db
+      .query("pages")
+      .withIndex("sessionId_pageId", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    for (const page of pages) {
+      await ctx.db.delete(page._id);
+    }
+
+    // Finally, delete the session itself
+    await ctx.db.delete(args.sessionId);
+  },
+});
+
