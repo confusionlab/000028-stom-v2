@@ -39,6 +39,7 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
    * External continue() method called by Renderer
    */
   async continue(nodeInstanceId: NodeInstanceId, data?: any): Promise<void> {
+    console.log("[ PIPELINE ] ActiveBlockProcessor continue called for:", nodeInstanceId);
     const resolver = this.pendingContinueResolvers.get(nodeInstanceId);
     if (resolver) {
       resolver(data);
@@ -51,6 +52,8 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
     if (!nodeMap) {
       throw new Error("Node map not available");
     }
+
+    console.log("[ PIPELINE ] ActiveBlockProcessor processing:", node["node-id"], "type:", node["node-type"]);
 
     // Extract data dependencies from interpolation BEFORE resolution
     const { extractDataIds } = await import("../../data/dataDependencyHelper");
@@ -68,6 +71,7 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
     
     // Poll until all dependencies are ready
     if (isBlockedByDependency) {
+      console.log("[ PIPELINE ] ActiveBlockProcessor waiting for dependencies:", requiredDataIds);
       while (true) {
         let allReady = true;
         for (const dataId of requiredDataIds) {
@@ -84,6 +88,7 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
         // Wait 100ms before checking again
         await new Promise(resolve => setTimeout(resolve, 100));
       }
+      console.log("[ PIPELINE ] ActiveBlockProcessor dependencies ready");
     }
     
     // NOW resolve interpolations in props (all dependencies are ready)
@@ -162,6 +167,8 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
     // Complete the node
     const nextNodeId = node["next-node"];
     
+    console.log("[ PIPELINE ] ActiveBlockProcessor completing node:", node["node-id"], "next:", nextNodeId);
+    
     await engine.addCompletedNode(nodeInstanceId);
     await engine.updateLatestNodeId(node["node-id"]);
     await engine.removeActiveInstance(nodeInstanceId);
@@ -170,6 +177,7 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
       await engine.scheduleNextNode(nextNodeId);
     } else {
       // No next node - session completed
+      console.log("[ PIPELINE ] ActiveBlockProcessor session completed, no next node");
       await engine.updateStatus("completed");
     }
   }

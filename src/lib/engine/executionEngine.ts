@@ -67,6 +67,7 @@ export class ExecutionEngine {
     
     // Start with first node
     const firstNodeId = nodeMap["first-node"];
+    console.log("[ PIPELINE ] ExecutionEngine starting, scheduling first node:", firstNodeId);
     await this.scheduleNextNode(firstNodeId);
   }
 
@@ -78,6 +79,7 @@ export class ExecutionEngine {
       throw new Error("Cannot resume: no latest-node-id in execution state");
     }
 
+    console.log("[ PIPELINE ] ExecutionEngine resuming, scheduling node:", state["latest-node-id"]);
     await this.scheduleNextNode(state["latest-node-id"]);
   }
 
@@ -111,6 +113,8 @@ export class ExecutionEngine {
     // Persist state
     await this.persistState();
 
+    console.log("[ PIPELINE ] Scheduling node:", nodeId, "type:", node["node-type"], "instance:", nodeInstanceId);
+
     // Route to appropriate processor
     await this.routeToProcessor(node, nodeInstanceId);
   }
@@ -123,6 +127,7 @@ export class ExecutionEngine {
           if (!this.activeBlockProcessor) {
             throw new Error("ActiveBlockProcessor not set");
           }
+          console.log("[ PIPELINE ] Routing to ActiveBlockProcessor:", node["node-id"]);
           await this.activeBlockProcessor.process(node, nodeInstanceId, this);
           break;
 
@@ -130,6 +135,7 @@ export class ExecutionEngine {
           if (!this.aiProcessor) {
             throw new Error("AIProcessor not set");
           }
+          console.log("[ PIPELINE ] Routing to AIProcessor:", node["node-id"]);
           await this.aiProcessor.process(node, nodeInstanceId, this);
           break;
 
@@ -137,6 +143,7 @@ export class ExecutionEngine {
           if (!this.pageProcessor) {
             throw new Error("PageProcessor not set");
           }
+          console.log("[ PIPELINE ] Routing to PageProcessor:", node["node-id"]);
           await this.pageProcessor.process(node, nodeInstanceId, this);
           break;
 
@@ -144,6 +151,7 @@ export class ExecutionEngine {
           if (!this.branchProcessor) {
             throw new Error("BranchProcessor not set");
           }
+          console.log("[ PIPELINE ] Routing to BranchProcessor:", node["node-id"]);
           await this.branchProcessor.process(node, nodeInstanceId, this);
           break;
 
@@ -151,7 +159,7 @@ export class ExecutionEngine {
           throw new Error(`Unknown node type: ${node["node-type"]}`);
       }
     } catch (error) {
-      console.error("[ExecutionEngine] Error processing node:", node["node-id"], error);
+      console.error("[ PIPELINE ] Error processing node:", node["node-id"], error);
       this.callbacks.onError?.(error as Error);
       throw error;
     }

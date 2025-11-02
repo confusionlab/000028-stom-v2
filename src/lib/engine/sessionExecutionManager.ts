@@ -123,11 +123,13 @@ export class SessionExecutionManager {
   }
 
   async start(nodeMap: NodeMap) {
+    console.log("[ PIPELINE ] SessionExecutionManager starting session:", this.sessionId, "node-map:", nodeMap["node-map-id"]);
     this.executionEngine.setNodeMap(nodeMap);
     await this.executionEngine.start(nodeMap, this.sessionId);
   }
 
   async resume(executionState: ExecutionState, nodeMap: NodeMap) {
+    console.log("[ PIPELINE ] SessionExecutionManager resuming session:", this.sessionId, "from node:", executionState["latest-node-id"]);
     this.executionEngine.setNodeMap(nodeMap);
     await this.executionEngine.resume(executionState, nodeMap);
   }

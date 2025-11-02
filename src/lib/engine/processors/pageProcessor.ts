@@ -74,6 +74,8 @@ export class PageProcessor implements PageProcessorInterface {
       throw new Error("Node map not available");
     }
 
+    console.log("[ PIPELINE ] PageProcessor processing:", node["node-id"]);
+
     // Get all data KV entries for the session
     const dataMap = this.getDataMap();
 
@@ -110,6 +112,7 @@ export class PageProcessor implements PageProcessorInterface {
     const isBlocked = isBlockedByDependency || isBlockedByPageId;
 
     if (isBlocked) {
+      console.log("[ PIPELINE ] PageProcessor enqueuing (blocked):", nodeInstanceId, "page-id:", pageId);
       // Queue with pending status
       this.queueOrder++;
       const queueEntry = {
@@ -148,6 +151,7 @@ export class PageProcessor implements PageProcessorInterface {
       await this.processQueuedAction(nodeInstanceId, node, engine);
     } else {
       // Process immediately
+      console.log("[ PIPELINE ] PageProcessor executing immediately:", nodeInstanceId, "page-id:", pageId);
       await this.executePage(nodeInstanceId, pageId, resolvedProps, engine);
     }
   }
@@ -158,6 +162,8 @@ export class PageProcessor implements PageProcessorInterface {
     props: any,
     engine: ExecutionEngine
   ): Promise<void> {
+    console.log("[ PIPELINE ] PageProcessor executing page operations:", nodeInstanceId);
+
     const action = {
       type: "page" as const,
       timestamp: new Date().toISOString(),
@@ -204,6 +210,8 @@ export class PageProcessor implements PageProcessorInterface {
           doc: currentDoc,
         });
       }
+
+      console.log("[ PIPELINE ] PageProcessor page operations completed:", nodeInstanceId);
 
       // Mark success
       if (this.actionHistory) {

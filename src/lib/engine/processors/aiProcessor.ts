@@ -39,6 +39,8 @@ export class AIProcessor implements AIProcessorInterface {
       throw new Error("Node map not available");
     }
 
+    console.log("[ PIPELINE ] AIProcessor processing:", node["node-id"], "write-data-id:", node["write-data-id"]);
+
     // Get all data KV entries for the session
     const dataMap = this.getDataMap();
 
@@ -90,6 +92,7 @@ export class AIProcessor implements AIProcessorInterface {
     }
 
     if (isBlocked) {
+      console.log("[ PIPELINE ] AIProcessor enqueuing (blocked):", nodeInstanceId, "write-data-id:", writeDataId);
       // Queue with pending status
       this.queueOrder++;
       const queueEntry = {
@@ -132,6 +135,7 @@ export class AIProcessor implements AIProcessorInterface {
       await this.processQueuedAction(nodeInstanceId, node, engine);
     } else {
       // Process immediately
+      console.log("[ PIPELINE ] AIProcessor executing immediately:", nodeInstanceId);
       await this.executeAI(node, nodeInstanceId, resolvedProps, engine);
     }
   }
@@ -145,6 +149,8 @@ export class AIProcessor implements AIProcessorInterface {
     const qid = node["write-data-id"] 
       ? `${nodeInstanceId}:${node["write-data-id"]}` 
       : nodeInstanceId;
+
+    console.log("[ PIPELINE ] AIProcessor executing AI action:", nodeInstanceId);
 
     // Mark as processing
     const action = {
@@ -185,6 +191,8 @@ export class AIProcessor implements AIProcessorInterface {
         },
         outputSchema,
       });
+
+      console.log("[ PIPELINE ] AIProcessor AI action completed:", nodeInstanceId);
 
       // Validate and write data
       if (node["write-data-id"] && this.dataWriter) {

@@ -24,6 +24,8 @@ export class BranchProcessor implements BranchProcessorInterface {
       throw new Error("Node map not available");
     }
 
+    console.log("[ PIPELINE ] BranchProcessor processing:", node["node-id"]);
+
     // Evaluate branch condition
     const condition = node["branch-condition"];
     if (!condition) {
@@ -46,6 +48,7 @@ export class BranchProcessor implements BranchProcessorInterface {
     
     // Poll until all dependencies are ready
     if (isBlockedByDependency) {
+      console.log("[ PIPELINE ] BranchProcessor waiting for dependencies:", requiredDataIds);
       while (true) {
         let allReady = true;
         for (const dataId of requiredDataIds) {
@@ -62,6 +65,7 @@ export class BranchProcessor implements BranchProcessorInterface {
         // Wait 100ms before checking again
         await new Promise(resolve => setTimeout(resolve, 100));
       }
+      console.log("[ PIPELINE ] BranchProcessor dependencies ready");
     }
     
     // NOW get data map and evaluate condition (all dependencies are ready)
@@ -71,6 +75,8 @@ export class BranchProcessor implements BranchProcessorInterface {
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);
 
     const result = this.evaluateCondition(condition, dataMap);
+
+    console.log("[ PIPELINE ] BranchProcessor evaluated condition:", result);
 
     // Log action
     if (this.actionHistory) {
@@ -88,6 +94,8 @@ export class BranchProcessor implements BranchProcessorInterface {
     // Determine next node based on routes
     const nextNodeId = this.determineNextNode(node, result);
 
+    console.log("[ PIPELINE ] BranchProcessor completing node:", node["node-id"], "next:", nextNodeId);
+
     // Complete node
     await engine.addCompletedNode(nodeInstanceId);
     await engine.updateLatestNodeId(node["node-id"]);
@@ -97,6 +105,7 @@ export class BranchProcessor implements BranchProcessorInterface {
       await engine.scheduleNextNode(nextNodeId);
     } else {
       // No next node - session completed
+      console.log("[ PIPELINE ] BranchProcessor session completed, no next node");
       await engine.updateStatus("completed");
     }
   }
