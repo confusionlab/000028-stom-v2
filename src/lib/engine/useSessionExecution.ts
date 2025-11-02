@@ -17,6 +17,12 @@ export function useSessionExecution(sessionId: SessionId) {
   const [activeBlock, setActiveBlock] = useState<ActiveBlock | null>(null);
   const [executionState, setExecutionState] = useState<ExecutionState | null>(null);
   const [nodeMap, setNodeMap] = useState<NodeMap | null>(null);
+  const [activeBlockProcessorState, setActiveBlockProcessorState] = useState<{
+    pendingContinueResolvers: NodeInstanceId[];
+    currentActiveBlock: ActiveBlock | null;
+  } | null>(null);
+  const [aiQueueState, setAiQueueState] = useState<any[]>([]);
+  const [pageQueueState, setPageQueueState] = useState<any[]>([]);
   const managerRef = useRef<SessionExecutionManager | null>(null);
 
   // Get hooks
@@ -226,6 +232,26 @@ export function useSessionExecution(sessionId: SessionId) {
     };
   }, [sessionId, nodeMap, persistedExecutionState, createExecutionState, dataMap, allComponents, actionHistory]);
 
+  // Poll queue and processor state for observability
+  useEffect(() => {
+    if (!managerRef.current || sessionId === "new") return;
+
+    const updateState = () => {
+      if (managerRef.current) {
+        setActiveBlockProcessorState(managerRef.current.getActiveBlockProcessorState());
+        setAiQueueState(managerRef.current.getAIQueueState());
+        setPageQueueState(managerRef.current.getPageQueueState());
+      }
+    };
+
+    // Initial update
+    updateState();
+
+    // Poll every 200ms for queue updates
+    const interval = setInterval(updateState, 200);
+    return () => clearInterval(interval);
+  }, [sessionId]);
+
   const handleContinue = useCallback(async (nodeInstanceId: NodeInstanceId, data?: any) => {
     if (managerRef.current) {
       await managerRef.current.continue(nodeInstanceId, data);
@@ -238,6 +264,9 @@ export function useSessionExecution(sessionId: SessionId) {
     nodeMap,
     continue: handleContinue,
     setNodeMapFromTemplate,
+    activeBlockProcessorState,
+    aiQueueState,
+    pageQueueState,
   };
 }
 

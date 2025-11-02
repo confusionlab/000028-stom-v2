@@ -46,7 +46,15 @@ export default function SessionPage() {
   // Initialize session execution
   // For new sessions, nodeMap will be created from template
   // For existing sessions, nodeMap comes from execution state snapshot
-  const { activeBlock, continue: handleContinue, setNodeMapFromTemplate, nodeMap } = useSessionExecution(sessionId);
+  const { 
+    activeBlock, 
+    continue: handleContinue, 
+    setNodeMapFromTemplate, 
+    nodeMap,
+    activeBlockProcessorState,
+    aiQueueState,
+    pageQueueState,
+  } = useSessionExecution(sessionId);
   
   // Observability tool state (dev only)
   const [showObservability, setShowObservability] = useState(false);
@@ -144,6 +152,9 @@ export default function SessionPage() {
           <ObservabilityTool
             sessionId={sessionId}
             nodeMap={nodeMap}
+            activeBlockProcessorState={activeBlockProcessorState}
+            aiQueueState={aiQueueState}
+            pageQueueState={pageQueueState}
             isOpen={showObservability}
             onClose={() => setShowObservability(false)}
           />

@@ -167,5 +167,61 @@ export class SessionExecutionManager {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
   }
+
+  /**
+   * Get active block processor state (for observability)
+   */
+  getActiveBlockProcessorState(): {
+    pendingContinueResolvers: NodeInstanceId[];
+    currentActiveBlock: ActiveBlock | null;
+  } {
+    const processor = this.activeBlockProcessor as any;
+    return {
+      pendingContinueResolvers: Array.from(processor.pendingContinueResolvers?.keys() || []),
+      currentActiveBlock: this.currentActiveBlock,
+    };
+  }
+
+  /**
+   * Get AI queue state (for observability)
+   */
+  getAIQueueState(): Array<{
+    qid: string;
+    nodeInstanceId: NodeInstanceId;
+    status: "pending" | "processing";
+    queueOrder?: number;
+    writeDataId?: string;
+  }> {
+    const processor = this.aiProcessor as any;
+    const queue = processor.aiQueue || new Map();
+    return Array.from(queue.entries()).map(([qid, entry]: [string, any]) => ({
+      qid,
+      nodeInstanceId: entry["node-instance-id"],
+      status: entry.status,
+      queueOrder: entry["queue-order"],
+      writeDataId: entry["write-data-id"],
+    }));
+  }
+
+  /**
+   * Get Page queue state (for observability)
+   */
+  getPageQueueState(): Array<{
+    qid: string;
+    nodeInstanceId: NodeInstanceId;
+    status: "pending" | "processing";
+    queueOrder?: number;
+    pageId?: string;
+  }> {
+    const processor = this.pageProcessor as any;
+    const queue = processor.pageQueue || new Map();
+    return Array.from(queue.entries()).map(([qid, entry]: [string, any]) => ({
+      qid,
+      nodeInstanceId: entry["node-instance-id"],
+      status: entry.status,
+      queueOrder: entry["queue-order"],
+      pageId: entry.action?.["page-id"],
+    }));
+  }
 }
 

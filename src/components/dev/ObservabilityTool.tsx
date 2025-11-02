@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import type { SessionId, NodeMap } from "@/lib/types";
+import type { SessionId, NodeMap, NodeInstanceId, ActiveBlock } from "@/lib/types";
 import { useBlockHistory } from "@/lib/stores/blockHistoryStore";
 import { useActionHistory } from "@/lib/stores/actionHistoryStore";
 import { useAllData } from "@/lib/stores/dataKVStore";
@@ -10,6 +10,24 @@ import { useExecutionState } from "@/lib/stores/executionStateStore";
 export interface ObservabilityToolProps {
   sessionId: SessionId;
   nodeMap: NodeMap | null;
+  activeBlockProcessorState?: {
+    pendingContinueResolvers: NodeInstanceId[];
+    currentActiveBlock: ActiveBlock | null;
+  } | null;
+  aiQueueState?: Array<{
+    qid: string;
+    nodeInstanceId: NodeInstanceId;
+    status: "pending" | "processing";
+    queueOrder?: number;
+    writeDataId?: string;
+  }>;
+  pageQueueState?: Array<{
+    qid: string;
+    nodeInstanceId: NodeInstanceId;
+    status: "pending" | "processing";
+    queueOrder?: number;
+    pageId?: string;
+  }>;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -17,10 +35,13 @@ export interface ObservabilityToolProps {
 export const ObservabilityTool: React.FC<ObservabilityToolProps> = ({
   sessionId,
   nodeMap,
+  activeBlockProcessorState,
+  aiQueueState = [],
+  pageQueueState = [],
   isOpen,
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<"nodeMap" | "blockHistory" | "actionHistory" | "dataKV">("nodeMap");
+  const [activeTab, setActiveTab] = useState<"nodeMap" | "blockHistory" | "actionHistory" | "dataKV" | "activeBlock" | "queues">("nodeMap");
   const blockHistory = useBlockHistory(sessionId);
   const actionHistory = useActionHistory(sessionId);
   const allData = useAllData(sessionId);
@@ -63,18 +84,23 @@ export const ObservabilityTool: React.FC<ObservabilityToolProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b dark:border-gray-700">
-          {(["nodeMap", "blockHistory", "actionHistory", "dataKV"] as const).map((tab) => (
+        <div className="flex border-b dark:border-gray-700 overflow-x-auto">
+          {(["nodeMap", "blockHistory", "actionHistory", "dataKV", "activeBlock", "queues"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-6 py-3 font-medium text-sm transition-colors ${
+              className={`px-6 py-3 font-medium text-sm transition-colors whitespace-nowrap ${
                 activeTab === tab
                   ? "border-b-2 border-blue-500 text-blue-600 dark:text-blue-400"
                   : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
               }`}
             >
-              {tab === "nodeMap" ? "Node Map" : tab === "blockHistory" ? "Block History" : tab === "actionHistory" ? "Action History" : "Data KV"}
+              {tab === "nodeMap" ? "Node Map" : 
+               tab === "blockHistory" ? "Block History" : 
+               tab === "actionHistory" ? "Action History" : 
+               tab === "dataKV" ? "Data KV" :
+               tab === "activeBlock" ? "Active Block" :
+               "Queues"}
             </button>
           ))}
         </div>
@@ -92,6 +118,12 @@ export const ObservabilityTool: React.FC<ObservabilityToolProps> = ({
           )}
           {activeTab === "dataKV" && (
             <DataKVView allData={allData} />
+          )}
+          {activeTab === "activeBlock" && (
+            <ActiveBlockView activeBlockProcessorState={activeBlockProcessorState} />
+          )}
+          {activeTab === "queues" && (
+            <QueuesView aiQueueState={aiQueueState} pageQueueState={pageQueueState} />
           )}
         </div>
       </div>
@@ -327,6 +359,199 @@ const DataKVView: React.FC<{ allData: any }> = ({ allData }) => {
           )}
         </div>
       ))}
+    </div>
+  );
+};
+
+// Active Block View
+const ActiveBlockView: React.FC<{
+  activeBlockProcessorState?: {
+    pendingContinueResolvers: NodeInstanceId[];
+    currentActiveBlock: ActiveBlock | null;
+  } | null;
+}> = ({ activeBlockProcessorState }) => {
+  if (!activeBlockProcessorState) {
+    return <div className="text-gray-500 dark:text-gray-400">No active block processor state available</div>;
+  }
+
+  const { pendingContinueResolvers, currentActiveBlock } = activeBlockProcessorState;
+
+  return (
+    <div className="space-y-4">
+      <div className="mb-4">
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Active Block Processor</h3>
+      </div>
+
+      {/* Current Active Block */}
+      <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+        <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">Current Active Block</h4>
+        {currentActiveBlock ? (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-sm text-gray-600 dark:text-gray-400">
+                {currentActiveBlock["node-instance-id"]}
+              </span>
+              <span className={`text-xs px-2 py-1 rounded ${
+                currentActiveBlock.status === "active" 
+                  ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200"
+                  : "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200"
+              }`}>
+                {currentActiveBlock.status}
+              </span>
+            </div>
+            <div className="text-sm text-gray-600 dark:text-gray-400">
+              Component: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{currentActiveBlock.ui.component}</code>
+            </div>
+            <details className="mt-2">
+              <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Props</summary>
+              <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
+                {JSON.stringify(currentActiveBlock.ui.props, null, 2)}
+              </pre>
+            </details>
+          </div>
+        ) : (
+          <div className="text-sm text-gray-500 dark:text-gray-400">No active block</div>
+        )}
+      </div>
+
+      {/* Pending Continue Resolvers */}
+      <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+        <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
+          Pending Continue Resolvers ({pendingContinueResolvers.length})
+        </h4>
+        {pendingContinueResolvers.length > 0 ? (
+          <div className="space-y-2">
+            {pendingContinueResolvers.map((nodeInstanceId) => (
+              <div key={nodeInstanceId} className="p-2 bg-gray-50 dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700">
+                <code className="font-mono text-sm text-gray-900 dark:text-gray-100">{nodeInstanceId}</code>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-sm text-gray-500 dark:text-gray-400">No pending continue resolvers</div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Queues View
+const QueuesView: React.FC<{
+  aiQueueState?: Array<{
+    qid: string;
+    nodeInstanceId: NodeInstanceId;
+    status: "pending" | "processing";
+    queueOrder?: number;
+    writeDataId?: string;
+  }>;
+  pageQueueState?: Array<{
+    qid: string;
+    nodeInstanceId: NodeInstanceId;
+    status: "pending" | "processing";
+    queueOrder?: number;
+    pageId?: string;
+  }>;
+}> = ({ aiQueueState = [], pageQueueState = [] }) => {
+  const statusColors: Record<string, string> = {
+    pending: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200",
+    processing: "bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200",
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* AI Queue */}
+      <div>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+          AI Process Queue ({aiQueueState.length})
+        </h3>
+        {aiQueueState.length > 0 ? (
+          <div className="space-y-2">
+            {aiQueueState
+              .sort((a, b) => (a.queueOrder || 0) - (b.queueOrder || 0))
+              .map((entry) => (
+                <div key={entry.qid} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-xs px-2 py-1 rounded ${statusColors[entry.status] || "bg-gray-100 dark:bg-gray-700"}`}>
+                        {entry.status}
+                      </span>
+                      {entry.queueOrder !== undefined && (
+                        <span className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">
+                          Order: {entry.queueOrder}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-1 text-sm">
+                    <div>
+                      <span className="text-gray-600 dark:text-gray-400">QID: </span>
+                      <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{entry.qid}</code>
+                    </div>
+                    <div>
+                      <span className="text-gray-600 dark:text-gray-400">Node Instance: </span>
+                      <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded font-mono text-xs">{entry.nodeInstanceId}</code>
+                    </div>
+                    {entry.writeDataId && (
+                      <div>
+                        <span className="text-gray-600 dark:text-gray-400">Write Data ID: </span>
+                        <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{entry.writeDataId}</code>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+          </div>
+        ) : (
+          <div className="text-gray-500 dark:text-gray-400">No entries in AI queue</div>
+        )}
+      </div>
+
+      {/* Page Queue */}
+      <div>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+          Page Process Queue ({pageQueueState.length})
+        </h3>
+        {pageQueueState.length > 0 ? (
+          <div className="space-y-2">
+            {pageQueueState
+              .sort((a, b) => (a.queueOrder || 0) - (b.queueOrder || 0))
+              .map((entry) => (
+                <div key={entry.qid} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-xs px-2 py-1 rounded ${statusColors[entry.status] || "bg-gray-100 dark:bg-gray-700"}`}>
+                        {entry.status}
+                      </span>
+                      {entry.queueOrder !== undefined && (
+                        <span className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">
+                          Order: {entry.queueOrder}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-1 text-sm">
+                    <div>
+                      <span className="text-gray-600 dark:text-gray-400">QID: </span>
+                      <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{entry.qid}</code>
+                    </div>
+                    <div>
+                      <span className="text-gray-600 dark:text-gray-400">Node Instance: </span>
+                      <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded font-mono text-xs">{entry.nodeInstanceId}</code>
+                    </div>
+                    {entry.pageId && (
+                      <div>
+                        <span className="text-gray-600 dark:text-gray-400">Page ID: </span>
+                        <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{entry.pageId}</code>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+          </div>
+        ) : (
+          <div className="text-gray-500 dark:text-gray-400">No entries in Page queue</div>
+        )}
+      </div>
     </div>
   );
 };
