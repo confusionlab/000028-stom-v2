@@ -232,19 +232,22 @@ export function useSessionExecution(sessionId: SessionId) {
           await appendBlockHistory({ sessionId: sessionId as any, ...params });
         },
         appendActionHistory: async (params: any) => {
-          if (!params.nodeInstanceId) {
-            console.warn("appendActionHistory called without nodeInstanceId");
+          // Ensure nodeInstanceId exists; fall back to qid if needed
+          const nodeInstanceIdSafe = params.nodeInstanceId || params.qid;
+          if (!nodeInstanceIdSafe) {
+            console.warn("appendActionHistory called without nodeInstanceId or qid");
             return;
           }
-          const entry = { ...params, timestamp: new Date().toISOString() };
+          const entry = { ...params, nodeInstanceId: nodeInstanceIdSafe, timestamp: new Date().toISOString() };
           runtimeActionHistoryRef.current.push(entry);
           await appendActionHistory({
             sessionId: sessionId as any,
-            nodeInstanceId: params.nodeInstanceId,
+            nodeInstanceId: nodeInstanceIdSafe,
             status: params.status,
             error: params.error,
             qid: params.qid,
-            queueOrder: params.queueOrder,
+            // Normalize queue order from either queueOrder or "queue-order"
+            queueOrder: params.queueOrder ?? params["queue-order"],
             action: params.action,
           });
         },

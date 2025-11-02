@@ -128,7 +128,7 @@ export class AIProcessor implements AIProcessorInterface {
           nodeInstanceId,
           status: "enqueued",
           qid,
-          "queue-order": this.queueOrder,
+          queueOrder: this.queueOrder,
           action: queueEntry.action,
         });
       }

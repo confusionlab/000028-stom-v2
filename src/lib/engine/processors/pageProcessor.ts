@@ -140,7 +140,7 @@ export class PageProcessor implements PageProcessorInterface {
           nodeInstanceId,
           status: "enqueued",
           qid,
-          "queue-order": this.queueOrder,
+          queueOrder: this.queueOrder,
           action: queueEntry.action,
         });
       }
