@@ -90,7 +90,7 @@ export function resolveInterpolation(
     };
   }
 
-  // Handle .last.property
+  // Handle .last.property (supports nested paths like name.last.value.subvalue)
   const lastMatch = path.match(/^([^.]+)\.last(?:\.(.+))?$/);
   if (lastMatch) {
     const [, dataId, property] = lastMatch;
@@ -103,9 +103,22 @@ export function resolveInterpolation(
     const lastIndex = dataValue.length - 1;
     
     if (property) {
+      // Handle nested property access (e.g., value.subvalue)
+      const propertyParts = property.split('.');
+      let currentValue = lastItem;
+      let currentPath = `${dataId}[${lastIndex}]`;
+      
+      for (const prop of propertyParts) {
+        if (currentValue === undefined || currentValue === null) {
+          throw new Error(`Cannot access property '${prop}' on undefined/null at path '${currentPath}'`);
+        }
+        currentValue = currentValue[prop];
+        currentPath = `${currentPath}.${prop}`;
+      }
+      
       return {
-        absolutePath: `${dataId}[${lastIndex}].${property}`,
-        resolvedValue: lastItem[property],
+        absolutePath: currentPath,
+        resolvedValue: currentValue,
       };
     }
     
@@ -115,7 +128,7 @@ export function resolveInterpolation(
     };
   }
 
-  // Handle .first.property
+  // Handle .first.property (supports nested paths like name.first.value.subvalue)
   const firstMatch = path.match(/^([^.]+)\.first(?:\.(.+))?$/);
   if (firstMatch) {
     const [, dataId, property] = firstMatch;
@@ -127,9 +140,22 @@ export function resolveInterpolation(
     const firstItem = dataValue[0];
     
     if (property) {
+      // Handle nested property access (e.g., value.subvalue)
+      const propertyParts = property.split('.');
+      let currentValue = firstItem;
+      let currentPath = `${dataId}[0]`;
+      
+      for (const prop of propertyParts) {
+        if (currentValue === undefined || currentValue === null) {
+          throw new Error(`Cannot access property '${prop}' on undefined/null at path '${currentPath}'`);
+        }
+        currentValue = currentValue[prop];
+        currentPath = `${currentPath}.${prop}`;
+      }
+      
       return {
-        absolutePath: `${dataId}[0].${property}`,
-        resolvedValue: firstItem[property],
+        absolutePath: currentPath,
+        resolvedValue: currentValue,
       };
     }
     
@@ -166,21 +192,64 @@ export function resolveAllInterpolations(
   dataMap: Map<string, any>
 ): any {
   if (typeof data === 'string') {
-    // Check if it's an interpolation
-    if (data.startsWith('${') && data.endsWith('}')) {
-      const match = data.match(/\$\{([^}]+)\}/);
-      if (match) {
-        const dataId = match[1].split(/[\[\.]/)[0]; // Extract base data-id
-        const dataValue = dataMap.get(dataId);
-        
-        if (dataValue === undefined) {
-          throw new Error(`Data not found for interpolation: ${data}`);
-        }
-        
-        return resolveInterpolation(data, dataValue).resolvedValue;
-      }
+    // Check if string contains any interpolation patterns
+    const interpolationRegex = /\$\{([^}]+)\}/g;
+    const matches = Array.from(data.matchAll(interpolationRegex));
+    
+    if (matches.length === 0) {
+      // No interpolations found, return as-is
+      return data;
     }
-    return data;
+    
+    // If the entire string is a single interpolation (exact match), resolve it directly
+    if (matches.length === 1 && data.startsWith('${') && data.endsWith('}')) {
+      const match = matches[0];
+      const path = match[1];
+      const dataId = path.split(/[\[\.]/)[0]; // Extract base data-id
+      const dataValue = dataMap.get(dataId);
+      
+      if (dataValue === undefined) {
+        throw new Error(`Data not found for interpolation: ${data}`);
+      }
+      
+      return resolveInterpolation(data, dataValue).resolvedValue;
+    }
+    
+    // String contains interpolations mixed with other text - replace each interpolation
+    let resolvedString = data;
+    
+    // Process matches in reverse order to preserve indices during replacement
+    for (let i = matches.length - 1; i >= 0; i--) {
+      const match = matches[i];
+      const fullMatch = match[0]; // e.g., "${name.last.value}"
+      const path = match[1]; // e.g., "name.last.value"
+      const dataId = path.split(/[\[\.]/)[0]; // Extract base data-id
+      const dataValue = dataMap.get(dataId);
+      
+      if (dataValue === undefined) {
+        throw new Error(`Data not found for interpolation: ${fullMatch}`);
+      }
+      
+      const resolved = resolveInterpolation(fullMatch, dataValue).resolvedValue;
+      
+      // Convert resolved value to string (handle objects/arrays by stringifying)
+      let replacementValue: string;
+      if (resolved === null || resolved === undefined) {
+        replacementValue = '';
+      } else if (typeof resolved === 'object') {
+        // For objects/arrays, stringify (users can format in templates if needed)
+        replacementValue = JSON.stringify(resolved);
+      } else {
+        replacementValue = String(resolved);
+      }
+      
+      // Replace the interpolation pattern with the resolved value
+      resolvedString = resolvedString.substring(0, match.index!) + 
+                      replacementValue + 
+                      resolvedString.substring(match.index! + fullMatch.length);
+    }
+    
+    return resolvedString;
   }
 
   if (Array.isArray(data)) {
