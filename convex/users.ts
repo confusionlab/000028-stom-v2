@@ -51,6 +51,46 @@ export const getUserByClerkId = query({
   },
 });
 
+// Store/update user (called on sign-in)
+export const storeUser = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Called storeUser without authentication present");
+    }
+
+    // Clerk's subject is the user ID
+    const clerkId = identity.subject;
+    const existing = await ctx.db
+      .query("users")
+      .withIndex("clerkId", (q) => q.eq("clerkId", clerkId))
+      .first();
+
+    if (existing) {
+      // Update existing user
+      await ctx.db.patch(existing._id, {
+        email: identity.email ?? existing.email,
+        name: identity.name ?? existing.name,
+        profileImage: (identity.picture as string) ?? existing.profileImage,
+        updatedAt: Date.now(),
+      });
+      return existing._id;
+    }
+
+    // Create new user
+    const now = Date.now();
+    return await ctx.db.insert("users", {
+      clerkId: clerkId,
+      email: identity.email ?? "",
+      name: identity.name ?? undefined,
+      profileImage: (identity.picture as string) ?? undefined,
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
 // Get current user
 export const getCurrentUser = query({
   args: {},
