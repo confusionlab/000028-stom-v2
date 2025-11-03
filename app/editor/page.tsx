@@ -319,8 +319,8 @@ const convertNodeMapToFlow = (nodeMap: NodeMap): { nodes: Node[]; edges: Edge[] 
       },
     });
     
-    // Create edge for next-node
-    if (node["next-node"]) {
+    // Create edge for next-node (non-branch nodes)
+    if (node["next-node"] && node["node-type"] !== "branch") {
       edges.push({
         id: `${nodeId}-${node["next-node"]}`,
         source: nodeId,
@@ -331,6 +331,44 @@ const convertNodeMapToFlow = (nodeMap: NodeMap): { nodes: Node[]; edges: Edge[] 
         },
         style: { stroke: "#64748b", strokeWidth: 2 },
       });
+    }
+    
+    // Create edges for branch nodes (one per case + default)
+    if (node["node-type"] === "branch" && node.props.switch) {
+      const switchConfig = node.props.switch;
+      // Create edge for default
+      if (switchConfig.default) {
+        edges.push({
+          id: `${nodeId}-default-${switchConfig.default}`,
+          source: nodeId,
+          target: switchConfig.default,
+          type: "floating",
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+          },
+          style: { stroke: "#64748b", strokeWidth: 2 },
+          data: { branchCase: "default" },
+        });
+      }
+      // Create edges for each case
+      if (switchConfig.cases) {
+        switchConfig.cases.forEach((caseItem: any, index: number) => {
+          if (caseItem.to) {
+            const caseValueStr = JSON.stringify(caseItem.value);
+            edges.push({
+              id: `${nodeId}-case-${caseValueStr.replace(/[^a-zA-Z0-9]/g, '-')}-${caseItem.to}`,
+              source: nodeId,
+              target: caseItem.to,
+              type: "floating",
+              markerEnd: {
+                type: MarkerType.ArrowClosed,
+              },
+              style: { stroke: "#64748b", strokeWidth: 2 },
+              data: { branchCase: caseValueStr },
+            });
+          }
+        });
+      }
     }
   });
   
@@ -377,10 +415,38 @@ const convertFlowToNodeMap = (
 ): NodeMap => {
   const nodeMapNodes: Record<NodeId, NodeObject> = {};
   const edgeMap = new Map<string, string>();
+  const branchEdgeMap = new Map<string, Array<{ value: any; to: NodeId }>>();
+  const branchDefaultMap = new Map<string, NodeId>();
   
-  // Build edge map
+  // Build edge map for non-branch nodes
+  // Build branch edge map for branch nodes
   edges.forEach((edge) => {
-    edgeMap.set(edge.source, edge.target);
+    const sourceNode = nodes.find((n) => n.id === edge.source);
+    const sourceData = sourceNode?.data as CustomNodeData | undefined;
+    
+    if (sourceData?.nodeType === "branch") {
+      // This is a branch edge
+      if (edge.data?.branchCase === "default") {
+        branchDefaultMap.set(edge.source, edge.target);
+      } else if (edge.data?.branchCase) {
+        // Parse case value from edge data
+        try {
+          const caseValue = JSON.parse(edge.data.branchCase);
+          if (!branchEdgeMap.has(edge.source)) {
+            branchEdgeMap.set(edge.source, []);
+          }
+          branchEdgeMap.get(edge.source)!.push({
+            value: caseValue,
+            to: edge.target,
+          });
+        } catch {
+          // Invalid case value, skip
+        }
+      }
+    } else {
+      // Regular edge
+      edgeMap.set(edge.source, edge.target);
+    }
   });
   
   nodes.forEach((node) => {
@@ -395,6 +461,29 @@ const convertFlowToNodeMap = (
       "next-node": edgeMap.get(node.id),
       metadata: data.metadata,
     };
+    
+    // Update branch node props with cases and default from edges
+    if (data.nodeType === "branch") {
+      const cases = branchEdgeMap.get(node.id) || [];
+      const defaultTo = branchDefaultMap.get(node.id);
+      
+      if (nodeObj.props && nodeObj.props.switch) {
+        nodeObj.props.switch = {
+          ...nodeObj.props.switch,
+          cases,
+          default: defaultTo || nodeObj.props.switch.default || "",
+        };
+      } else {
+        nodeObj.props = {
+          ...nodeObj.props,
+          switch: {
+            var: data.props.switch?.var || "",
+            cases,
+            default: defaultTo || "",
+          },
+        };
+      }
+    }
     
     nodeMapNodes[data.nodeId] = nodeObj;
   });
@@ -440,6 +529,10 @@ export default function EditorPage() {
   const [nextNodeSearch, setNextNodeSearch] = useState("");
   const [nextNodeDropdownOpen, setNextNodeDropdownOpen] = useState(false);
   const [nextNodeHighlightIndex, setNextNodeHighlightIndex] = useState(-1);
+  const [branchCaseSearches, setBranchCaseSearches] = useState<Record<string, string>>({});
+  const [branchCaseDropdowns, setBranchCaseDropdowns] = useState<Record<string, boolean>>({});
+  const [branchDefaultSearch, setBranchDefaultSearch] = useState("");
+  const [branchDefaultDropdownOpen, setBranchDefaultDropdownOpen] = useState(false);
 
   // Fetch templates and components on mount
   useEffect(() => {
@@ -540,6 +633,60 @@ export default function EditorPage() {
     setNextNodeHighlightIndex(-1);
   }, [selectedNode?.id]);
 
+  // Initialize branch case searches when branch node is selected
+  useEffect(() => {
+    if (selectedNode) {
+      const data = selectedNode.data as CustomNodeData;
+      if (data.nodeType === "branch") {
+        const switchConfig = data.props.switch || { var: "", cases: [], default: "" };
+        const cases = switchConfig.cases || [];
+        const branchEdges = edges.filter(e => e.source === selectedNode.id);
+        
+        // Helper to get node display text
+        const getNodeDisplayText = (nodeId: string) => {
+          const node = nodes.find((n) => n.id === nodeId);
+          if (!node) return nodeId;
+          const nodeData = node.data as CustomNodeData;
+          return nodeId + (nodeData.metadata?.label ? ` - ${nodeData.metadata.label}` : "");
+        };
+        
+        // Initialize default search
+        const defaultEdge = branchEdges.find(e => e.data?.branchCase === "default");
+        if (defaultEdge) {
+          setBranchDefaultSearch(getNodeDisplayText(defaultEdge.target));
+        } else if (switchConfig.default) {
+          setBranchDefaultSearch(getNodeDisplayText(switchConfig.default));
+        } else {
+          setBranchDefaultSearch("");
+        }
+        
+        // Initialize case searches
+        const newSearches: Record<string, string> = {};
+        cases.forEach((caseItem: any, index: number) => {
+          if (caseItem.to) {
+            const edge = branchEdges.find(e => 
+              e.data?.branchCase === JSON.stringify(caseItem.value)
+            );
+            if (edge) {
+              newSearches[`case-${index}`] = getNodeDisplayText(edge.target);
+            } else {
+              newSearches[`case-${index}`] = getNodeDisplayText(caseItem.to);
+            }
+          }
+        });
+        setBranchCaseSearches(newSearches);
+      } else {
+        // Clear branch searches when not a branch node
+        setBranchDefaultSearch("");
+        setBranchCaseSearches({});
+      }
+    } else {
+      // Clear branch searches when no node selected
+      setBranchDefaultSearch("");
+      setBranchCaseSearches({});
+    }
+  }, [selectedNode?.id, selectedNode?.data, edges, nodes]);
+
   // Handle edge connections
   const onConnect = useCallback(
     (params: Edge | Connection) => {
@@ -551,14 +698,17 @@ export default function EditorPage() {
         return;
       }
       
-      // Remove any existing edges from the same source (since next node can only be single)
-      setEdges((eds) => {
-        const filteredEdges = eds.filter((edge) => edge.source !== source);
-        
-        // Add the new edge
+      const sourceNode = nodes.find((n) => n.id === source);
+      const sourceData = sourceNode?.data as CustomNodeData | undefined;
+      
+      // Handle branch nodes differently - allow multiple edges
+      if (sourceData?.nodeType === "branch") {
+        // For branch nodes, we'll create edges but they'll be managed through the branch UI
+        // We'll need to add a case or update default through the UI
+        // For now, create a temporary edge that will be properly configured in the UI
         const newEdge: Edge = {
           ...params,
-          id: `${source}-${target}`,
+          id: `${source}-temp-${Date.now()}`,
           source,
           target,
           type: "floating",
@@ -567,29 +717,51 @@ export default function EditorPage() {
             type: MarkerType.ArrowClosed,
           },
           style: { stroke: "#64748b", strokeWidth: 2 },
+          data: { branchCase: "default" }, // Default to default case, can be changed in UI
         };
         
-        return [...filteredEdges, newEdge];
-      });
-      
-      // Update the source node's nextNode data
-      setNodes((nds) =>
-        nds.map((node) =>
-          node.id === source
-            ? { ...node, data: { ...node.data, nextNode: target } }
-            : node
-        )
-      );
-      
-      // Update selectedNode if it's the source node
-      if (selectedNode && selectedNode.id === source) {
-        setSelectedNode({
-          ...selectedNode,
-          data: { ...selectedNode.data, nextNode: target },
+        setEdges((eds) => [...eds, newEdge]);
+      } else {
+        // Non-branch nodes: remove any existing edges from the same source (since next node can only be single)
+        setEdges((eds) => {
+          const filteredEdges = eds.filter((edge) => edge.source !== source);
+          
+          // Add the new edge
+          const newEdge: Edge = {
+            ...params,
+            id: `${source}-${target}`,
+            source,
+            target,
+            type: "floating",
+            animated: true,
+            markerEnd: {
+              type: MarkerType.ArrowClosed,
+            },
+            style: { stroke: "#64748b", strokeWidth: 2 },
+          };
+          
+          return [...filteredEdges, newEdge];
         });
+        
+        // Update the source node's nextNode data
+        setNodes((nds) =>
+          nds.map((node) =>
+            node.id === source
+              ? { ...node, data: { ...node.data, nextNode: target } }
+              : node
+          )
+        );
+        
+        // Update selectedNode if it's the source node
+        if (selectedNode && selectedNode.id === source) {
+          setSelectedNode({
+            ...selectedNode,
+            data: { ...selectedNode.data, nextNode: target },
+          });
+        }
       }
     },
-    [setEdges, setNodes, selectedNode]
+    [setEdges, setNodes, selectedNode, nodes]
   );
 
   // Handle edge deletion
@@ -597,8 +769,80 @@ export default function EditorPage() {
     (deleted: Edge[]) => {
       setEdges((eds) => eds.filter((edge) => !deleted.some((d) => edge.id === d.id)));
       
-      // Clear nextNode for source nodes whose edges were deleted
-      const sourceNodesToUpdate = new Set(deleted.map((edge) => edge.source));
+      // Handle branch edge deletion - remove case or default
+      deleted.forEach((edge) => {
+        const sourceNode = nodes.find((n) => n.id === edge.source);
+        const sourceData = sourceNode?.data as CustomNodeData | undefined;
+        
+        if (sourceData?.nodeType === "branch" && edge.data?.branchCase) {
+          const switchConfig = sourceData.props.switch || { var: "", cases: [], default: "" };
+          
+          if (edge.data.branchCase === "default") {
+            // Remove default
+            setNodes((nds) =>
+              nds.map((node) =>
+                node.id === edge.source
+                  ? {
+                      ...node,
+                      data: {
+                        ...node.data,
+                        props: {
+                          ...(node.data as CustomNodeData).props,
+                          switch: {
+                            ...switchConfig,
+                            default: "",
+                          },
+                        },
+                      },
+                    }
+                  : node
+              )
+            );
+            setBranchDefaultSearch("");
+          } else {
+            // Remove case
+            try {
+              const caseValue = JSON.parse(edge.data.branchCase);
+              const newCases = switchConfig.cases.filter((caseItem: any) => 
+                !(JSON.stringify(caseItem.value) === edge.data.branchCase)
+              );
+              
+              setNodes((nds) =>
+                nds.map((node) =>
+                  node.id === edge.source
+                    ? {
+                        ...node,
+                        data: {
+                          ...node.data,
+                          props: {
+                            ...(node.data as CustomNodeData).props,
+                            switch: {
+                              ...switchConfig,
+                              cases: newCases,
+                            },
+                          },
+                        },
+                      }
+                    : node
+                )
+              );
+            } catch {
+              // Invalid case value, ignore
+            }
+          }
+        }
+      });
+      
+      // Clear nextNode for source nodes whose edges were deleted (non-branch)
+      const sourceNodesToUpdate = new Set(
+        deleted
+          .filter((edge) => {
+            const sourceNode = nodes.find((n) => n.id === edge.source);
+            const sourceData = sourceNode?.data as CustomNodeData | undefined;
+            return sourceData?.nodeType !== "branch";
+          })
+          .map((edge) => edge.source)
+      );
       
       setNodes((nds) =>
         nds.map((node) =>
@@ -618,7 +862,7 @@ export default function EditorPage() {
       
       setSelectedEdge(null);
     },
-    [setEdges, setNodes, selectedNode]
+    [setEdges, setNodes, selectedNode, nodes]
   );
 
   // Handle edge click
@@ -1357,7 +1601,7 @@ export default function EditorPage() {
             </div>
 
             {/* Props Editor */}
-            {selectedComponent && (
+            {selectedComponent && nodeData.nodeType !== "branch" && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Properties
@@ -1386,97 +1630,350 @@ export default function EditorPage() {
               </div>
             )}
 
-            {/* Branch Switch */}
-            {nodeData.nodeType === "branch" && (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Variable Path
-                  </label>
-                  <input
-                    type="text"
-                    value={nodeData.props.switch?.var || ""}
-                    onChange={(e) => {
-                      updateNodeData({
-                        props: {
-                          ...nodeData.props,
-                          switch: {
-                            ...nodeData.props.switch,
-                            var: e.target.value,
-                            cases: nodeData.props.switch?.cases || [],
-                            default: nodeData.props.switch?.default,
-                          },
-                        },
-                      });
-                    }}
-                    placeholder="e.g., option.last.selected"
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm"
-                  />
-                </div>
+            {/* Branch Switch - Custom UI */}
+            {nodeData.nodeType === "branch" && (() => {
+              const switchConfig = nodeData.props.switch || { var: "", cases: [], default: "" };
+              const cases = switchConfig.cases || [];
+              
+              // Helper to update branch switch config
+              const updateBranchSwitch = (updates: Partial<typeof switchConfig>) => {
+                const newSwitch = { ...switchConfig, ...updates };
+                const updatedCases = updates.cases !== undefined ? updates.cases : switchConfig.cases || [];
+                updateNodeData({
+                  props: {
+                    ...nodeData.props,
+                    switch: newSwitch,
+                  },
+                });
                 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Cases (JSON)
-                  </label>
-                  <textarea
-                    value={JSON.stringify(nodeData.props.switch?.cases || [], null, 2)}
-                    onChange={(e) => {
-                      try {
-                        const cases = JSON.parse(e.target.value);
-                        updateNodeData({
-                          props: {
-                            ...nodeData.props,
-                            switch: {
-                              ...nodeData.props.switch,
-                              var: nodeData.props.switch?.var || "",
-                              cases,
-                              default: nodeData.props.switch?.default,
-                            },
-                          },
+                // Sync edges with cases
+                setEdges((eds) => {
+                  const branchEdges = eds.filter(e => e.source === selectedNode.id);
+                  const otherEdges = eds.filter(e => e.source !== selectedNode.id);
+                  
+                  // Build map of case values to target nodes
+                  const caseValueToTarget = new Map<string, string>();
+                  updatedCases.forEach((caseItem: any) => {
+                    if (caseItem.to) {
+                      caseValueToTarget.set(JSON.stringify(caseItem.value), caseItem.to);
+                    }
+                  });
+                  
+                  // Keep existing edges that match current cases, update targets if needed
+                  const updatedBranchEdges: Edge[] = [];
+                  
+                  // Process case edges
+                  caseValueToTarget.forEach((target, caseValueStr) => {
+                    const existingEdge = branchEdges.find(e => 
+                      e.data?.branchCase === caseValueStr
+                    );
+                    if (existingEdge) {
+                      // Update target if changed
+                      if (existingEdge.target !== target) {
+                        updatedBranchEdges.push({
+                          ...existingEdge,
+                          target,
+                          id: `${selectedNode.id}-case-${caseValueStr.replace(/[^a-zA-Z0-9]/g, '-')}-${target}`,
                         });
-                      } catch {
-                        // Invalid JSON, ignore
+                      } else {
+                        updatedBranchEdges.push(existingEdge);
                       }
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm"
-                    rows={6}
-                    placeholder='[{"value": "option1", "to": "node-id"}]'
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Default Node ID <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={nodeData.props.switch?.default || ""}
-                    onChange={(e) => {
-                      updateNodeData({
-                        props: {
-                          ...nodeData.props,
-                          switch: {
-                            ...nodeData.props.switch,
-                            var: nodeData.props.switch?.var || "",
-                            cases: nodeData.props.switch?.cases || [],
-                            default: e.target.value,
-                          },
-                        },
+                    } else {
+                      // Create new edge
+                      updatedBranchEdges.push({
+                        id: `${selectedNode.id}-case-${caseValueStr.replace(/[^a-zA-Z0-9]/g, '-')}-${target}`,
+                        source: selectedNode.id,
+                        target,
+                        type: "floating",
+                        markerEnd: { type: MarkerType.ArrowClosed },
+                        style: { stroke: "#64748b", strokeWidth: 2 },
+                        data: { branchCase: caseValueStr },
                       });
-                    }}
-                    placeholder="node-default"
-                    required
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                  />
+                    }
+                  });
+                  
+                  // Process default edge
+                  if (newSwitch.default) {
+                    const defaultEdge = branchEdges.find(e => e.data?.branchCase === "default");
+                    if (defaultEdge) {
+                      if (defaultEdge.target !== newSwitch.default) {
+                        updatedBranchEdges.push({
+                          ...defaultEdge,
+                          target: newSwitch.default,
+                          id: `${selectedNode.id}-default-${newSwitch.default}`,
+                        });
+                      } else {
+                        updatedBranchEdges.push(defaultEdge);
+                      }
+                    } else {
+                      updatedBranchEdges.push({
+                        id: `${selectedNode.id}-default-${newSwitch.default}`,
+                        source: selectedNode.id,
+                        target: newSwitch.default,
+                        type: "floating",
+                        markerEnd: { type: MarkerType.ArrowClosed },
+                        style: { stroke: "#64748b", strokeWidth: 2 },
+                        data: { branchCase: "default" },
+                      });
+                    }
+                  }
+                  
+                  return [...otherEdges, ...updatedBranchEdges];
+                });
+              };
+              
+              // Helper to get node display text
+              const getNodeDisplayText = (nodeId: string) => {
+                const node = nodes.find((n) => n.id === nodeId);
+                if (!node) return nodeId;
+                const data = node.data as CustomNodeData;
+                return nodeId + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+              };
+              
+              // Helper to handle case target selection
+              const handleCaseTargetSelect = (caseIndex: number, targetNodeId: string | undefined) => {
+                const newCases = [...cases];
+                if (targetNodeId) {
+                  newCases[caseIndex] = {
+                    ...newCases[caseIndex],
+                    to: targetNodeId,
+                  };
+                  updateBranchSwitch({ cases: newCases });
+                  
+                  // Update search state
+                  const displayText = getNodeDisplayText(targetNodeId);
+                  setBranchCaseSearches({ ...branchCaseSearches, [`case-${caseIndex}`]: displayText });
+                }
+                setBranchCaseDropdowns({ ...branchCaseDropdowns, [`case-${caseIndex}`]: false });
+              };
+              
+              // Helper to handle default target selection
+              const handleDefaultTargetSelect = (targetNodeId: string | undefined) => {
+                if (targetNodeId) {
+                  updateBranchSwitch({ default: targetNodeId });
+                  setBranchDefaultSearch(getNodeDisplayText(targetNodeId));
+                }
+                setBranchDefaultDropdownOpen(false);
+              };
+              
+              return (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Variable Path <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={switchConfig.var || ""}
+                      onChange={(e) => updateBranchSwitch({ var: e.target.value })}
+                      placeholder="e.g., option.last.selected"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      Path to the variable value to check (e.g., "option.last.selected")
+                    </p>
+                  </div>
+                  
+                  {/* Cases */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Cases
+                      </label>
+                      <button
+                        onClick={() => {
+                          updateBranchSwitch({
+                            cases: [...cases, { value: "", to: "" }],
+                          });
+                        }}
+                        className="text-xs px-2 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                      >
+                        + Add Case
+                      </button>
+                    </div>
+                    
+                    <div className="space-y-3">
+                      {cases.map((caseItem: any, index: number) => {
+                        const caseSearchKey = `case-${index}`;
+                        const caseSearch = branchCaseSearches[caseSearchKey] || "";
+                        const filteredNodes = nodes
+                          .filter((n) => n.id !== selectedNode.id)
+                          .filter((n) => {
+                            const data = n.data as CustomNodeData;
+                            const displayText = n.id + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                            return displayText.toLowerCase().includes(caseSearch.toLowerCase());
+                          });
+                        
+                        return (
+                          <div key={index} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900/50">
+                            <div className="flex items-start gap-2">
+                              <div className="flex-1 space-y-2">
+                                <div>
+                                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
+                                    Value
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={typeof caseItem.value === "string" ? caseItem.value : JSON.stringify(caseItem.value)}
+                                    onChange={(e) => {
+                                      try {
+                                        const parsed = JSON.parse(e.target.value);
+                                        const newCases = [...cases];
+                                        newCases[index] = { ...newCases[index], value: parsed };
+                                        updateBranchSwitch({ cases: newCases });
+                                      } catch {
+                                        // Not JSON, treat as string
+                                        const newCases = [...cases];
+                                        newCases[index] = { ...newCases[index], value: e.target.value };
+                                        updateBranchSwitch({ cases: newCases });
+                                      }
+                                    }}
+                                    placeholder='e.g., "option1" or 42'
+                                    className="w-full px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono"
+                                  />
+                                </div>
+                                
+                                <div className="relative">
+                                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
+                                    Target Node
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={caseSearch}
+                                    onChange={(e) => {
+                                      setBranchCaseSearches({ ...branchCaseSearches, [caseSearchKey]: e.target.value });
+                                      setBranchCaseDropdowns({ ...branchCaseDropdowns, [caseSearchKey]: true });
+                                    }}
+                                    onFocus={() => setBranchCaseDropdowns({ ...branchCaseDropdowns, [caseSearchKey]: true })}
+                                    onBlur={() => setTimeout(() => setBranchCaseDropdowns({ ...branchCaseDropdowns, [caseSearchKey]: false }), 200)}
+                                    placeholder="Type to search..."
+                                    className="w-full px-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                                  />
+                                  {branchCaseDropdowns[caseSearchKey] && (
+                                    <div className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md shadow-lg max-h-40 overflow-auto">
+                                      {filteredNodes.length === 0 ? (
+                                        <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+                                          No nodes found
+                                        </div>
+                                      ) : (
+                                        filteredNodes.map((node) => {
+                                          const data = node.data as CustomNodeData;
+                                          const displayText = node.id + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                                          return (
+                                            <button
+                                              key={node.id}
+                                              onClick={() => handleCaseTargetSelect(index, node.id)}
+                                              className="w-full text-left px-3 py-2 text-xs hover:bg-gray-100 dark:hover:bg-gray-700"
+                                            >
+                                              {displayText}
+                                            </button>
+                                          );
+                                        })
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              
+                              <button
+                                onClick={() => {
+                                  const newCases = cases.filter((_: any, i: number) => i !== index);
+                                  updateBranchSwitch({ cases: newCases });
+                                  // Remove edge for this case
+                                  const edgeToRemove = edges.find(e =>
+                                    e.source === selectedNode.id &&
+                                    e.data?.branchCase === JSON.stringify(caseItem.value)
+                                  );
+                                  if (edgeToRemove) {
+                                    setEdges((eds) => eds.filter(e => e.id !== edgeToRemove.id));
+                                  }
+                                }}
+                                className="text-red-500 hover:text-red-700 text-sm p-1"
+                                title="Remove case"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      
+                      {cases.length === 0 && (
+                        <div className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
+                          No cases added. Click "Add Case" to create one.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Default Case */}
+                  <div className="relative">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Default Node <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={branchDefaultSearch}
+                      onChange={(e) => {
+                        setBranchDefaultSearch(e.target.value);
+                        setBranchDefaultDropdownOpen(true);
+                      }}
+                      onFocus={() => setBranchDefaultDropdownOpen(true)}
+                      onBlur={() => setTimeout(() => setBranchDefaultDropdownOpen(false), 200)}
+                      placeholder="Type to search..."
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    />
+                    {branchDefaultDropdownOpen && (
+                      <div className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-auto">
+                        {nodes
+                          .filter((n) => n.id !== selectedNode.id)
+                          .filter((n) => {
+                            const data = n.data as CustomNodeData;
+                            const displayText = n.id + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                            return displayText.toLowerCase().includes(branchDefaultSearch.toLowerCase());
+                          })
+                          .length === 0 ? (
+                          <div className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">
+                            No nodes found
+                          </div>
+                        ) : (
+                          nodes
+                            .filter((n) => n.id !== selectedNode.id)
+                            .filter((n) => {
+                              const data = n.data as CustomNodeData;
+                              const displayText = n.id + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                              return displayText.toLowerCase().includes(branchDefaultSearch.toLowerCase());
+                            })
+                            .map((node) => {
+                              const data = node.data as CustomNodeData;
+                              const displayText = node.id + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                              return (
+                                <button
+                                  key={node.id}
+                                  onClick={() => handleDefaultTargetSelect(node.id)}
+                                  className="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+                                >
+                                  {displayText}
+                                </button>
+                              );
+                            })
+                        )}
+                      </div>
+                    )}
+                    <p className="text-xs text-gray-500 mt-1">
+                      Node to route to when no case matches
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
-            {/* Next Node */}
-            <div className="relative">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Next Node
-              </label>
+            {/* Next Node - Hidden for branch nodes */}
+            {nodeData.nodeType !== "branch" && (
+              <div className="relative">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Next Node
+                </label>
               {(() => {
                 const handleNextNodeSelect = (nextNodeId: string | undefined) => {
                   updateNodeData({ nextNode: nextNodeId });
@@ -1619,7 +2116,8 @@ export default function EditorPage() {
                   </div>
                 );
               })()}
-            </div>
+              </div>
+            )}
 
             {/* Metadata */}
             <div>
