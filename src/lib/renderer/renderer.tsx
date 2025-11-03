@@ -190,56 +190,56 @@ export const Renderer: React.FC<RendererProps> = ({
       className="w-full h-screen overflow-y-auto bg-gray-50 dark:bg-black flex flex-col"
       style={{ padding: 0 }}
     >
-      {/* History blocks with opacity control */}
-      <div style={{ opacity: historyOpacity, transition: "opacity 0.3s" }}>
-        {timeline
-          .filter((entry) => entry.variant === "snapshot")
-          .map((entry) => {
-            // Props are already fully resolved when stored in BlockHistory by ActiveBlockProcessor
-            return (
-              <ComponentMapper
-                key={entry.nodeInstanceId}
-                componentKey={entry.componentKey}
-                props={entry.props}
-                variant="snapshot"
-                nodeInstanceId={entry.nodeInstanceId}
-                indexInTimeline={entry.index}
-                shouldAnimate={false}
-              />
-            );
-          })}
-      </div>
-
-      {/* Active block */}
-      {activeBlock && (
-        <div ref={activeBlockRef}>
-          {activeBlock.status === "pending" ? (
-            renderPendingPlaceholder(timeline.length - 1)
-          ) : (
-            <ComponentMapper
-              key={activeBlock["node-instance-id"]}
-              componentKey={activeBlock.ui.component}
-              props={{
-                ...activeBlock.ui.props,
-                onSubmit: (data?: any) =>
-                  handleContinue(
-                    activeBlock["node-instance-id"],
-                    data,
-                    activeBlock.ui.props
-                  ),
-              }}
-              variant="active"
-              nodeInstanceId={activeBlock["node-instance-id"]}
-              indexInTimeline={timeline.length - 1}
-              shouldAnimate={shouldAnimate}
-              resumeFocus={true}
-              onContinue={() =>
-                handleContinue(activeBlock["node-instance-id"])
-              }
-            />
-          )}
+        {/* History blocks with opacity control */}
+        <div style={{ opacity: historyOpacity, transition: "opacity 0.3s" }}>
+          {timeline
+            .filter((entry) => entry.variant === "snapshot")
+            .map((entry) => {
+              // Props are already fully resolved when stored in BlockHistory by ActiveBlockProcessor
+              return (
+                <ComponentMapper
+                  key={entry.nodeInstanceId}
+                  componentKey={entry.componentKey}
+                  props={entry.props}
+                  variant="snapshot"
+                  nodeInstanceId={entry.nodeInstanceId}
+                  indexInTimeline={entry.index}
+                  shouldAnimate={false}
+                />
+              );
+            })}
         </div>
-      )}
+
+        {/* Active block */}
+        {activeBlock && (
+          <div ref={activeBlockRef}>
+            {activeBlock.status === "pending" ? (
+              renderPendingPlaceholder(timeline.length - 1)
+            ) : (
+              <ComponentMapper
+                key={activeBlock["node-instance-id"]}
+                componentKey={activeBlock.ui.component}
+                props={{
+                  ...activeBlock.ui.props,
+                  onSubmit: (data?: any) =>
+                    handleContinue(
+                      activeBlock["node-instance-id"],
+                      data,
+                      activeBlock.ui.props
+                    ),
+                }}
+                variant="active"
+                nodeInstanceId={activeBlock["node-instance-id"]}
+                indexInTimeline={timeline.length - 1}
+                shouldAnimate={shouldAnimate}
+                resumeFocus={true}
+                onContinue={() =>
+                  handleContinue(activeBlock["node-instance-id"])
+                }
+              />
+            )}
+          </div>
+        )}
     </div>
   );
 };

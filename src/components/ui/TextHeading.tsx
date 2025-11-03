@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { Block } from "./Block";
 
 export interface TextHeadingProps {
   smallText?: string;
@@ -37,53 +38,50 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
 
   // Calculate dynamic top padding to center content vertically
   useEffect(() => {
-    if (variant === "active") {
-      const calculatePadding = () => {
-        const container = containerRef.current;
-        if (!container) return;
-        
-        // Use requestAnimationFrame to ensure DOM is fully rendered
-        requestAnimationFrame(() => {
-          const containerHeight = container.offsetHeight;
-          const viewportHeight = window.innerHeight;
-          const padding = Math.max(0, (viewportHeight - containerHeight) / 2);
-          setTopPadding(padding);
-        });
-      };
+    const calculatePadding = () => {
+      const container = containerRef.current;
+      if (!container) return;
+      
+      // Use requestAnimationFrame to ensure DOM is fully rendered
+      requestAnimationFrame(() => {
+        const containerHeight = container.offsetHeight;
+        const viewportHeight = window.innerHeight;
+        const padding = Math.max(0, (viewportHeight - containerHeight) / 2);
+        setTopPadding(padding);
+      });
+    };
 
-      // Initial calculation after a small delay to ensure rendering
-      const timeoutId = setTimeout(calculatePadding, 0);
-      
-      // Recalculate on resize
-      window.addEventListener("resize", calculatePadding);
-      
-      return () => {
-        clearTimeout(timeoutId);
-        window.removeEventListener("resize", calculatePadding);
-      };
-    }
+    // Initial calculation after a small delay to ensure rendering
+    const timeoutId = setTimeout(calculatePadding, 0);
+    
+    // Recalculate on resize
+    window.addEventListener("resize", calculatePadding);
+    
+    return () => {
+      clearTimeout(timeoutId);
+      window.removeEventListener("resize", calculatePadding);
+    };
   }, [variant, heading, smallText]);
 
   return (
-    <div
-      ref={containerRef}
-      className={`transition-opacity duration-300 ${
-        variant === "snapshot" ? "opacity-40" : "opacity-100"
-      }`}
+    <Block
+      variant={variant}
+      shouldAnimate={shouldAnimate}
       style={{
-        animation: shouldAnimate ? "fadeIn 0.3s ease-in" : undefined,
-        paddingTop: variant === "active" && topPadding !== undefined ? `${topPadding}px` : undefined,
+        paddingTop: topPadding !== undefined ? `${topPadding}px` : undefined,
       }}
     >
-      {smallText && (
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-          {smallText}
-        </p>
-      )}
-      <h2 className="text-3xl text-gray-900 dark:text-gray-100">
-        {heading}
-      </h2>
-    </div>
+      <div ref={containerRef}>
+        {smallText && (
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+            {smallText}
+          </p>
+        )}
+        <h2 className="text-3xl text-gray-900 dark:text-gray-100">
+          {heading}
+        </h2>
+      </div>
+    </Block>
   );
 };
 

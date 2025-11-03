@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { Block } from "./Block";
 
 export interface CardOption {
   id: string;
@@ -72,7 +73,7 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
     const selectedArray = Array.isArray(selected) ? selected : selected.selected || [];
     const selectedOptions = options.filter((opt) => selectedArray.includes(opt.id));
     return (
-      <div className="opacity-40 transition-opacity duration-300">
+      <Block variant={variant} shouldAnimate={shouldAnimate}>
         <p className="text-gray-600 dark:text-gray-400 mb-4">{prompt}</p>
         <div className="space-y-2">
           {selectedOptions.map((option) => (
@@ -91,17 +92,12 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
             </div>
           ))}
         </div>
-      </div>
+      </Block>
     );
   }
 
   return (
-    <div
-      className="transition-opacity duration-300"
-      style={{
-        animation: shouldAnimate ? "fadeIn 0.3s ease-in" : undefined,
-      }}
-    >
+    <Block variant={variant} shouldAnimate={shouldAnimate}>
       <p className="text-gray-600 dark:text-gray-400 mb-4">{prompt}</p>
       <div className="flex gap-3 overflow-x-auto pb-4">
         {options.map((option) => {
@@ -168,7 +164,7 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
           </p>
         </div>
       )}
-    </div>
+    </Block>
   );
 };
 

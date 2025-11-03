@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Block } from "./Block";
 
 export interface CardOption {
   id: string;
@@ -43,7 +44,7 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
   if (variant === "snapshot" && selected) {
     const selectedOption = options.find((opt) => opt.id === selected);
     return (
-      <div className="opacity-40 transition-opacity duration-300">
+      <Block variant={variant} shouldAnimate={shouldAnimate}>
         <p className="text-gray-600 dark:text-gray-400 mb-4">{prompt}</p>
         <div className="bg-gray-100 dark:bg-gray-800 px-4 py-3 rounded-lg">
           <p className="font-semibold text-gray-900 dark:text-gray-100">
@@ -55,17 +56,12 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
             </p>
           )}
         </div>
-      </div>
+      </Block>
     );
   }
 
   return (
-    <div
-      className="transition-opacity duration-300"
-      style={{
-        animation: shouldAnimate ? "fadeIn 0.3s ease-in" : undefined,
-      }}
-    >
+    <Block variant={variant} shouldAnimate={shouldAnimate}>
       <p className="text-gray-600 dark:text-gray-400 mb-4">{prompt}</p>
       <div className="flex gap-3 overflow-x-auto pb-4">
         {options.map((option) => (
@@ -97,7 +93,7 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
           Continue
         </button>
       )}
-    </div>
+    </Block>
   );
 };
 

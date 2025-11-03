@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { Block } from "./Block";
 
 export interface TextSimpleProps {
   text: string;
@@ -32,18 +33,11 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
   }, [variant, onContinue]);
 
   return (
-    <div
-      className={`transition-opacity duration-300 ${
-        variant === "snapshot" ? "opacity-40" : "opacity-100"
-      }`}
-      style={{
-        animation: shouldAnimate ? "fadeIn 0.3s ease-in" : undefined,
-      }}
-    >
+    <Block variant={variant} shouldAnimate={shouldAnimate}>
       <p className="text-lg text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
         {text}
       </p>
-    </div>
+    </Block>
   );
 };
 

@@ -130,25 +130,25 @@ export default function SessionPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-black">
-      <Renderer
-        sessionId={sessionId}
-        blockHistory={blockHistory}
-        activeBlock={activeBlock}
-        onContinue={handleContinue}
-      />
-      
-      {/* Observability Tool (dev only) */}
-      {process.env.NODE_ENV === "development" && (
-        <ObservabilityTool
+        <Renderer
           sessionId={sessionId}
-          nodeMap={nodeMap}
-          activeBlockProcessorState={activeBlockProcessorState}
-          aiQueueState={aiQueueState}
-          pageQueueState={pageQueueState}
-          isOpen={showObservability}
-          onClose={() => setShowObservability(false)}
+          blockHistory={blockHistory}
+          activeBlock={activeBlock}
+          onContinue={handleContinue}
         />
-      )}
+        
+        {/* Observability Tool (dev only) */}
+        {process.env.NODE_ENV === "development" && (
+          <ObservabilityTool
+            sessionId={sessionId}
+            nodeMap={nodeMap}
+            activeBlockProcessorState={activeBlockProcessorState}
+            aiQueueState={aiQueueState}
+            pageQueueState={pageQueueState}
+            isOpen={showObservability}
+            onClose={() => setShowObservability(false)}
+          />
+        )}
     </div>
   );
 }

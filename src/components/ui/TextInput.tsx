@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Block } from "./Block";
 
 export interface TextInputProps {
   prompt: string;
@@ -48,23 +49,18 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
     
     return (
-      <div className="opacity-40 transition-opacity duration-300">
+      <Block variant={variant} shouldAnimate={shouldAnimate}>
         <p className="text-gray-600 dark:text-gray-400 mb-2">{prompt}</p>
         <p className="text-lg text-gray-800 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-lg">
           {displayValue}
         </p>
-      </div>
+      </Block>
     );
   }
 
   // Active mode: show input field (response prop should be empty string, not displayed)
   return (
-    <div
-      className="transition-opacity duration-300"
-      style={{
-        animation: shouldAnimate ? "fadeIn 0.3s ease-in" : undefined,
-      }}
-    >
+    <Block variant={variant} shouldAnimate={shouldAnimate}>
       <p className="text-gray-600 dark:text-gray-400 mb-2">{prompt}</p>
       <div data-1p-ignore>
         <textarea
@@ -87,7 +83,7 @@ export const TextInput: React.FC<TextInputProps> = ({
       >
         Continue
       </button>
-    </div>
+    </Block>
   );
 };
 
