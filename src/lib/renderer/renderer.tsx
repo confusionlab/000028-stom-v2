@@ -3,6 +3,10 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { ComponentMapper } from "@/components/ComponentMapper";
 import type { BlockHistoryEntry, ActiveBlock, NodeInstanceId } from "../types";
+import { gsap } from "gsap";
+import { ScrollToPlugin } from "gsap/ScrollToPlugin";
+
+gsap.registerPlugin(ScrollToPlugin);
 
 export interface RendererProps {
   sessionId: string;
@@ -153,9 +157,13 @@ export const Renderer: React.FC<RendererProps> = ({
         
         const container = document.getElementById("renderer-container");
         if (container && activeBlockRef.current) {
-          activeBlockRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
+          gsap.to(container, {
+            scrollTo: {
+              y: activeBlockRef.current,
+              offsetY: 0
+            },
+            duration: 1,
+            ease: "power2.inOut"
           });
         }
       });

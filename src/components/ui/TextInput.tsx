@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Block } from "./Block";
+import { gsap } from "gsap";
+import { SplitText } from "gsap/SplitText";
 
 export interface TextInputProps {
   prompt: string;
@@ -21,6 +23,44 @@ export const TextInput: React.FC<TextInputProps> = ({
   onSubmit,
 }) => {
   const [value, setValue] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+  const promptRef = useRef<HTMLDivElement>(null);
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  // GSAP SplitText animation for prompt
+  useEffect(() => {
+    if (!shouldAnimate || variant !== "active") return;
+    if (isAnimating) return;
+
+    setIsAnimating(true);
+    const latestElement = containerRef.current;
+    if (!latestElement) {
+      setIsAnimating(false);
+      return;
+    }
+
+    const promptElement = promptRef.current;
+    if (promptElement) {
+      const split = new SplitText(promptElement, { type: "words" });
+      const words = split.words;
+      gsap.set(words, { opacity: 0, y: 50 });
+      gsap.to(words, {
+        opacity: 1,
+        y: 0,
+        duration: 1.2,
+        stagger: 0.01,
+        ease: "power2.out",
+        onComplete: () => {
+          latestElement.setAttribute('data-animated', '1');
+          setIsAnimating(false);
+        },
+      });
+    } else {
+      setIsAnimating(false);
+    }
+
+    gsap.set(latestElement, { opacity: 1 });
+  }, [shouldAnimate, variant, prompt, isAnimating]);
 
   const handleSubmit = () => {
     if (value.trim() && onSubmit) {
@@ -59,8 +99,8 @@ export const TextInput: React.FC<TextInputProps> = ({
     
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
-        <div className="space-y-4">
-          <div className="prompt-text italic text-3xl text-foreground">
+        <div ref={containerRef} className="space-y-4">
+          <div ref={promptRef} className="prompt-text italic text-3xl text-foreground">
             {prompt}
           </div>
           <div className="font-serif text-3xl leading-relaxed text-foreground">
@@ -74,8 +114,8 @@ export const TextInput: React.FC<TextInputProps> = ({
   // Active mode: show input field (response prop should be empty string, not displayed)
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
-      <div className="space-y-4">
-        <div className="prompt-text italic text-3xl text-foreground">
+      <div ref={containerRef} className="space-y-4">
+        <div ref={promptRef} className="prompt-text italic text-3xl text-foreground">
           {prompt}
         </div>
         <div className="space-y-2" data-1p-ignore>

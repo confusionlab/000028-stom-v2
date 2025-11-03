@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Block } from "./Block";
+import { gsap } from "gsap";
+import { SplitText } from "gsap/SplitText";
 
 export interface TextSimpleProps {
   text: string;
@@ -122,6 +124,10 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
   indexInTimeline,
   onContinue,
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const [isAnimating, setIsAnimating] = useState(false);
+
   useEffect(() => {
     if (variant === "active" && onContinue) {
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -135,12 +141,48 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
     }
   }, [variant, onContinue]);
 
+  // GSAP SplitText animation
+  useEffect(() => {
+    if (!shouldAnimate || variant !== "active") return;
+    if (isAnimating) return;
+
+    setIsAnimating(true);
+    const latestElement = containerRef.current;
+    if (!latestElement) {
+      setIsAnimating(false);
+      return;
+    }
+
+    // Animate text content
+    if (textRef.current) {
+      const split = new SplitText(textRef.current, { type: "words" });
+      const words = split.words;
+      gsap.set(words, { opacity: 0, y: 50 });
+      gsap.to(words, {
+        opacity: 1,
+        y: 0,
+        duration: 1.2,
+        stagger: 0.01,
+        ease: "power2.out",
+        onComplete: () => {
+          latestElement.setAttribute('data-animated', '1');
+          setIsAnimating(false);
+        },
+      });
+    } else {
+      latestElement.setAttribute('data-animated', '1');
+      setIsAnimating(false);
+    }
+
+    gsap.set(latestElement, { opacity: 1 });
+  }, [shouldAnimate, variant, text, isAnimating]);
+
   const parsedContent = useMemo(() => parseMarkdown(text), [text]);
 
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
-      <div className="py-10 text-3xl text-foreground">
-        {parsedContent}
+      <div ref={containerRef} className="py-10 text-3xl text-foreground">
+        <div ref={textRef}>{parsedContent}</div>
       </div>
     </Block>
   );

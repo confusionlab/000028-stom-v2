@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Block } from "./Block";
+import { gsap } from "gsap";
+import { SplitText } from "gsap/SplitText";
 
 export interface TextHeadingProps {
   smallText?: string;
@@ -21,7 +23,10 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
   onContinue,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLDivElement>(null);
+  const smallTextRef = useRef<HTMLDivElement>(null);
   const [topPadding, setTopPadding] = useState<number | undefined>(undefined);
+  const [isAnimating, setIsAnimating] = useState(false);
 
   useEffect(() => {
     if (variant === "active" && onContinue) {
@@ -35,6 +40,56 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
       return () => window.removeEventListener("keydown", handleKeyDown);
     }
   }, [variant, onContinue]);
+
+  // GSAP SplitText animation
+  useEffect(() => {
+    if (!shouldAnimate || variant !== "active") return;
+    if (isAnimating) return;
+
+    setIsAnimating(true);
+    const latestElement = containerRef.current;
+    if (!latestElement) {
+      setIsAnimating(false);
+      return;
+    }
+
+    // Animate small text if present
+    if (smallTextRef.current && smallText) {
+      const split = new SplitText(smallTextRef.current, { type: "words" });
+      const words = split.words;
+      gsap.set(words, { opacity: 0, y: 50 });
+      gsap.to(words, {
+        opacity: 1,
+        y: 0,
+        duration: 1.2,
+        stagger: 0.01,
+        ease: "power2.out",
+      });
+    }
+
+    // Animate heading
+    if (headingRef.current) {
+      const split = new SplitText(headingRef.current, { type: "words" });
+      const words = split.words;
+      gsap.set(words, { opacity: 0, y: 50 });
+      gsap.to(words, {
+        opacity: 1,
+        y: 0,
+        duration: 1.2,
+        stagger: 0.01,
+        ease: "power2.out",
+        onComplete: () => {
+          latestElement.setAttribute('data-animated', '1');
+          setIsAnimating(false);
+        },
+      });
+    } else {
+      latestElement.setAttribute('data-animated', '1');
+      setIsAnimating(false);
+    }
+
+    gsap.set(latestElement, { opacity: 1 });
+  }, [shouldAnimate, variant, heading, smallText, isAnimating]);
 
   // Calculate dynamic top padding to center content vertically
   useEffect(() => {
@@ -74,11 +129,11 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
         className="text-center space-y-2 pb-20"
       >
         {smallText && (
-          <div className="text-sm uppercase tracking-wider text-foreground">
+          <div ref={smallTextRef} className="text-sm uppercase tracking-wider text-foreground">
             {smallText}
           </div>
         )}
-        <div className="text-7xl text-foreground">
+        <div ref={headingRef} className="text-7xl text-foreground">
           {heading}
         </div>
       </div>
