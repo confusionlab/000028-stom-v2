@@ -50,10 +50,10 @@ interface CustomNodeData {
 }
 
 // Custom Node Component
-const CustomNode = ({ data }: { data: CustomNodeData }) => {
+const CustomNode = ({ data, id }: { data: CustomNodeData; id: string }) => {
   const [showProps, setShowProps] = React.useState(true);
   const [componentSchema, setComponentSchema] = React.useState<any>(null);
-  const { updateNodeData: updateNodeDataFlow } = useReactFlow();
+  const { setNodes } = useReactFlow();
   const nodeTypeColors = {
     display: "bg-blue-500",
     input: "bg-green-500",
@@ -84,8 +84,14 @@ const CustomNode = ({ data }: { data: CustomNodeData }) => {
   }, [data.component, data.componentVersion]);
 
   const updateProps = React.useCallback((newProps: Record<string, any>) => {
-    updateNodeDataFlow(data.nodeId, { props: newProps });
-  }, [data.nodeId, updateNodeDataFlow]);
+    setNodes((nds) =>
+      nds.map((node) =>
+        node.id === id
+          ? { ...node, data: { ...node.data, props: newProps } }
+          : node
+      )
+    );
+  }, [id, setNodes]);
 
   const renderPropsEditor = (props: Record<string, any>, schema: any, onChange: (props: Record<string, any>) => void) => {
     if (!schema || !schema.properties) {

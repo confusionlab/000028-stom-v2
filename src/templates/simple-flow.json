@@ -24,10 +24,21 @@
       "props": {
         "text": "This is a simple text node."
       },
-      "next-node": "node-text",
+      "next-node": "L",
       "metadata": {
         "label": "Text Node"
       }
+    },
+    "L": {
+      "node-id": "L",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "\"Think Different\" is a famous 1997 advertising slogan and campaign for Apple Inc. created by the agency TBWA\\Chiat\\Day. The campaign featured black-and-white images of famous innovators and rebels like Albert Einstein and Martin Luther King Jr. and was designed to associate Apple with creativity, counter-culture, and a forward-thinking mindset, helping to rebrand the company during a difficult period. The slogan, which grammatically should be \"think differently,\" was intentionally kept as it was and became a powerful example of value-based advertising that."
+      },
+      "next-node": "node-text",
+      "metadata": {}
     }
   },
   "metadata": {
@@ -36,4 +47,3 @@
     "createdAt": "2024-01-01T00:00:00.000Z"
   }
 }
-
