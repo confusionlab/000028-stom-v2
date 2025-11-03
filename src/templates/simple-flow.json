@@ -11,9 +11,22 @@
         "smallText": "Welcome",
         "heading": "Let's get started!"
       },
-      "next-node": "node-welcome",
+      "next-node": "node-text",
       "metadata": {
         "label": "Welcome Screen"
+      }
+    },
+    "node-text": {
+      "node-id": "node-text",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "This is a simple text node."
+      },
+      "next-node": "node-text",
+      "metadata": {
+        "label": "Text Node"
       }
     }
   },

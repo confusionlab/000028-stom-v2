@@ -38,6 +38,9 @@ export const Renderer: React.FC<RendererProps> = ({
     nodeInstanceId: null,
     status: null,
   });
+  // Track which blocks just transitioned from active to snapshot
+  const newlyTransitionedBlocksRef = useRef<Set<NodeInstanceId>>(new Set());
+  const previousActiveBlockIdRef = useRef<NodeInstanceId | null>(null);
 
   // Combine block history and active block into timeline
   const timeline = useMemo(() => {
@@ -176,13 +179,81 @@ export const Renderer: React.FC<RendererProps> = ({
     };
   }, [activeBlock?.status, activeBlock?.["node-instance-id"], userScrolling]);
 
-  // Calculate opacity for history blocks based on scroll position
-  const [historyOpacity, setHistoryOpacity] = useState(0.4);
+  // Track opacity for each block (used for smooth transitions)
+  const [blockOpacities, setBlockOpacities] = useState<Map<NodeInstanceId, number>>(new Map());
+  
+  // Calculate scroll-based opacity multiplier for history blocks
+  const [scrollBasedOpacityMultiplier, setScrollBasedOpacityMultiplier] = useState(0.4);
+  
+  useEffect(() => {
+    const currentActiveBlockId = activeBlock?.["node-instance-id"] || null;
+    const previousActiveBlockId = previousActiveBlockIdRef.current;
+
+    // If previous active block is now in history (snapshot), mark it as newly transitioned
+    if (previousActiveBlockId && currentActiveBlockId !== previousActiveBlockId) {
+      const isNowSnapshot = timeline.some(
+        (entry) => entry.nodeInstanceId === previousActiveBlockId && entry.variant === "snapshot"
+      );
+      if (isNowSnapshot) {
+        newlyTransitionedBlocksRef.current.add(previousActiveBlockId);
+        // Start at 100% opacity, will transition to target opacity
+        setBlockOpacities((prev) => {
+          const newMap = new Map(prev);
+          newMap.set(previousActiveBlockId, 1.0);
+          return newMap;
+        });
+        // Clear the flag after transition completes
+        setTimeout(() => {
+          newlyTransitionedBlocksRef.current.delete(previousActiveBlockId);
+        }, 300); // Match transition duration
+      }
+    }
+
+    previousActiveBlockIdRef.current = currentActiveBlockId;
+  }, [activeBlock, timeline]);
+
+  // Update opacity for newly transitioned blocks to 40% (after a brief delay)
+  // Per requirement: blocks should transition from 100% to 40% when becoming snapshots
+  useEffect(() => {
+    if (newlyTransitionedBlocksRef.current.size > 0) {
+      // Always transition to 40% when first becoming a snapshot
+      const targetOpacity = 0.4;
+      // Use setTimeout to ensure the block is rendered at 100% first, then transition
+      const timeoutId = setTimeout(() => {
+        setBlockOpacities((prev) => {
+          const newMap = new Map(prev);
+          newlyTransitionedBlocksRef.current.forEach((nodeInstanceId) => {
+            newMap.set(nodeInstanceId, targetOpacity);
+          });
+          return newMap;
+        });
+      }, 50); // Small delay to ensure 100% is rendered first
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [activeBlock, timeline]); // Run when activeBlock or timeline changes (when transitions occur)
+
+  // Update all blocks' opacity when scroll-based multiplier changes (except newly transitioned ones)
+  useEffect(() => {
+    const targetOpacity = scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.4;
+    setBlockOpacities((prev) => {
+      const newMap = new Map(prev);
+      // Update all blocks except newly transitioned ones (they will be updated by the effect above)
+      timeline
+        .filter((entry) => entry.variant === "snapshot")
+        .forEach((entry) => {
+          if (!newlyTransitionedBlocksRef.current.has(entry.nodeInstanceId)) {
+            newMap.set(entry.nodeInstanceId, targetOpacity);
+          }
+        });
+      return newMap;
+    });
+  }, [scrollBasedOpacityMultiplier, timeline]);
   useEffect(() => {
     const updateOpacity = () => {
       const container = document.getElementById("renderer-container");
       if (!container || !activeBlockRef.current) {
-        setHistoryOpacity(1.0);
+        setScrollBasedOpacityMultiplier(1.0);
         return;
       }
 
@@ -196,9 +267,9 @@ export const Renderer: React.FC<RendererProps> = ({
 
       // If active block is scrolled below the midpoint of the viewport, set to 100% opacity
       if (activeBlockTop > viewportMidpoint) {
-        setHistoryOpacity(1.0);
+        setScrollBasedOpacityMultiplier(1.0);
       } else {
-        setHistoryOpacity(0.4);
+        setScrollBasedOpacityMultiplier(0.4);
       }
     };
 
@@ -253,25 +324,35 @@ export const Renderer: React.FC<RendererProps> = ({
         paddingBottom: hasHistoryBlocks ? '50vh' : 0
       }}
     >
-        {/* History blocks with opacity control */}
-        <div style={{ opacity: historyOpacity, transition: "opacity 0.3s" }}>
-          {timeline
-            .filter((entry) => entry.variant === "snapshot")
-            .map((entry) => {
-              // Props are already fully resolved when stored in BlockHistory by ActiveBlockProcessor
-              return (
-                <ComponentMapper
-                  key={entry.nodeInstanceId}
-                  componentKey={entry.componentKey}
-                  props={entry.props}
-                  variant="snapshot"
-                  nodeInstanceId={entry.nodeInstanceId}
-                  indexInTimeline={entry.index}
-                  shouldAnimate={false}
-                />
-              );
-            })}
-        </div>
+        {/* History blocks with per-block opacity control */}
+        {timeline
+          .filter((entry) => entry.variant === "snapshot")
+          .map((entry) => {
+            // Calculate opacity for this specific block
+            // If block has a stored opacity (newly transitioned), use that
+            // Otherwise, use scroll-based multiplier (0.4 or 1.0)
+            const storedOpacity = blockOpacities.get(entry.nodeInstanceId);
+            const blockOpacity = storedOpacity !== undefined 
+              ? storedOpacity 
+              : (scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.4);
+            // Always apply transition for smooth opacity changes
+            const shouldTransition = true;
+
+            // Props are already fully resolved when stored in BlockHistory by ActiveBlockProcessor
+            return (
+              <ComponentMapper
+                key={entry.nodeInstanceId}
+                componentKey={entry.componentKey}
+                props={entry.props}
+                variant="snapshot"
+                nodeInstanceId={entry.nodeInstanceId}
+                indexInTimeline={entry.index}
+                shouldAnimate={false}
+                opacity={blockOpacity}
+                opacityTransition={shouldTransition}
+              />
+            );
+          })}
 
         {/* Active block */}
         {activeBlock && (
