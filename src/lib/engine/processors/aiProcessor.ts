@@ -7,6 +7,34 @@ import { useAIAction } from "../../stores/aiActionStore";
 import { nanoid } from "nanoid";
 import { DataWriter } from "../../data/dataWriter";
 
+/**
+ * Strips markdown formatting from a string, particularly for AI responses
+ * that may include bold (**text**), italic (*text*), or other formatting
+ */
+function stripMarkdown(text: string): string {
+  if (typeof text !== "string") {
+    return text;
+  }
+  
+  // Remove markdown bold: **text** (handles the most common case)
+  // Process this first since ** contains *
+  text = text.replace(/\*\*([^*]+?)\*\*/g, "$1");
+  text = text.replace(/__([^_]+?)__/g, "$1");
+  
+  // Remove markdown italic: *text* (single asterisks, already processed ** above)
+  text = text.replace(/\*([^*]+?)\*/g, "$1");
+  text = text.replace(/_([^_]+?)_/g, "$1");
+  
+  // Remove markdown code: `text`
+  text = text.replace(/`([^`]+)`/g, "$1");
+  
+  // Remove markdown headers: # text (at start of line)
+  text = text.replace(/^#+\s+/gm, "");
+  
+  // Trim whitespace
+  return text.trim();
+}
+
 export class AIProcessor implements AIProcessorInterface {
   public instanceId: string = nanoid();
   private actionHistory: any;
@@ -255,6 +283,11 @@ export class AIProcessor implements AIProcessorInterface {
             writeData = Object.values(response.json)[0] || response.json;
           } else {
             writeData = response.json;
+          }
+          
+          // Strip markdown formatting from string responses (AI models sometimes add **bold** etc.)
+          if (typeof writeData === "string") {
+            writeData = stripMarkdown(writeData);
           }
         } else {
           writeData = outputSchema ? response.json : response.rawText;

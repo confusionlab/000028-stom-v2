@@ -33,7 +33,7 @@
       "promptTemplate": "ai-select",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "string",
+            "type": "string",
         "description": "The selected option string (must be one of the provided options)"
       }
     }
