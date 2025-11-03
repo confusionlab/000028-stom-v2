@@ -2,8 +2,8 @@ import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateObject, generateText } from "ai";
-import { AI_PROCESS_SYSTEM_PROMPT } from "./prompts/ai-process";
-import { AI_SELECT_SYSTEM_PROMPT } from "./prompts/ai-select";
+import { AI_PROCESS_SYSTEM_PROMPT } from "./prompts/ai_process";
+import { AI_SELECT_SYSTEM_PROMPT } from "./prompts/ai_select";
 
 // System prompt template lookup
 const SYSTEM_PROMPT_TEMPLATES: Record<string, string> = {
@@ -35,7 +35,10 @@ export const processAI = action({
     
     // Resolve system prompt template key to actual prompt text
     const systemPrompt = resolveSystemPrompt(args.request.systemPromptTemplate);
-    console.log("[ PIPELINE ] Resolved system prompt template:", args.request.systemPromptTemplate, "to prompt length:", systemPrompt.length);
+    console.log("[ PIPELINE ] System prompt template key:", args.request.systemPromptTemplate);
+    console.log("[ PIPELINE ] Resolved system prompt length:", systemPrompt.length);
+    console.log("[ PIPELINE ] Resolved system prompt content:", systemPrompt);
+    console.log("[ PIPELINE ] Is using template (vs raw key):", SYSTEM_PROMPT_TEMPLATES[args.request.systemPromptTemplate] !== undefined);
     
     // Build the user prompt - append options if they exist in vars (for ai-select components)
     let userPrompt = args.request.userPrompt;

@@ -20,8 +20,8 @@ import type * as componentRegistry from "../componentRegistry.js";
 import type * as dataKV from "../dataKV.js";
 import type * as executionStates from "../executionStates.js";
 import type * as pages from "../pages.js";
-import type * as prompts_ai_process from "../prompts/ai-process.js";
-import type * as prompts_ai_select from "../prompts/ai-select.js";
+import type * as prompts_ai_process from "../prompts/ai_process.js";
+import type * as prompts_ai_select from "../prompts/ai_select.js";
 import type * as sessions from "../sessions.js";
 import type * as users from "../users.js";
 
@@ -41,8 +41,8 @@ declare const fullApi: ApiFromModules<{
   dataKV: typeof dataKV;
   executionStates: typeof executionStates;
   pages: typeof pages;
-  "prompts/ai-process": typeof prompts_ai_process;
-  "prompts/ai-select": typeof prompts_ai_select;
+  "prompts/ai_process": typeof prompts_ai_process;
+  "prompts/ai_select": typeof prompts_ai_select;
   sessions: typeof sessions;
   users: typeof users;
 }>;
