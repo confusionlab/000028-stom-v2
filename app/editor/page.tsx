@@ -93,9 +93,15 @@ const CustomNode = ({ data }: { data: CustomNodeData }) => {
         </div>
       </div>
       
-      {/* Handles */}
-      <Handle type="target" position={Position.Top} className="!bg-gray-500" />
-      <Handle type="source" position={Position.Bottom} className="!bg-gray-500" />
+      {/* Handles - All sides for dynamic positioning based on closest edge */}
+      <Handle type="target" position={Position.Top} id="target-top" className="!bg-gray-500" />
+      <Handle type="target" position={Position.Right} id="target-right" className="!bg-gray-500" />
+      <Handle type="target" position={Position.Bottom} id="target-bottom" className="!bg-gray-500" />
+      <Handle type="target" position={Position.Left} id="target-left" className="!bg-gray-500" />
+      <Handle type="source" position={Position.Top} id="source-top" className="!bg-gray-500" />
+      <Handle type="source" position={Position.Right} id="source-right" className="!bg-gray-500" />
+      <Handle type="source" position={Position.Bottom} id="source-bottom" className="!bg-gray-500" />
+      <Handle type="source" position={Position.Left} id="source-left" className="!bg-gray-500" />
     </div>
   );
 };
@@ -183,7 +189,8 @@ const convertFlowToNodeMap = (
   nodes: Node[],
   edges: Edge[],
   metadata: NodeMap["metadata"],
-  originalNodeMapId?: string
+  originalNodeMapId?: string,
+  explicitFirstNode?: NodeId
 ): NodeMap => {
   const nodeMapNodes: Record<NodeId, NodeObject> = {};
   const edgeMap = new Map<string, string>();
@@ -213,13 +220,19 @@ const convertFlowToNodeMap = (
     nodeMapNodes[data.nodeId] = nodeObj;
   });
   
-  // Determine first-node (node with no incoming edges)
-  const allTargets = new Set(edges.map((e) => e.target));
-  const firstNode = nodes.find((n) => !allTargets.has(n.id));
+  // Use explicit first-node if provided, otherwise determine automatically
+  let firstNodeId: NodeId;
+  if (explicitFirstNode && nodes.find((n) => n.id === explicitFirstNode)) {
+    firstNodeId = explicitFirstNode;
+  } else {
+    const allTargets = new Set(edges.map((e) => e.target));
+    const firstNode = nodes.find((n) => !allTargets.has(n.id));
+    firstNodeId = firstNode ? firstNode.id : nodes[0]?.id || "node-1";
+  }
   
   return {
     "node-map-id": originalNodeMapId || metadata.title?.toLowerCase().replace(/\s+/g, "-") + "-1" || "custom-flow-1",
-    "first-node": firstNode ? firstNode.id : nodes[0]?.id || "node-1",
+    "first-node": firstNodeId,
     nodes: nodeMapNodes,
     metadata,
   };
@@ -235,6 +248,8 @@ export default function EditorPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isMetadataEditing, setIsMetadataEditing] = useState(false);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
+  const [selectedEdge, setSelectedEdge] = useState<Edge | null>(null);
+  const [firstNodeId, setFirstNodeId] = useState<NodeId | null>(null);
   const [originalNodeMapId, setOriginalNodeMapId] = useState<string>("");
   const [nodeMapMetadata, setNodeMapMetadata] = useState<NodeMap["metadata"]>({
     title: "New Template",
@@ -242,6 +257,7 @@ export default function EditorPage() {
     createdAt: new Date().toISOString(),
   });
   const [saving, setSaving] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   // Fetch templates and components on mount
   useEffect(() => {
@@ -285,6 +301,7 @@ export default function EditorPage() {
         setEdges(flowEdges);
         setNodeMapMetadata(template.metadata);
         setOriginalNodeMapId(template["node-map-id"]);
+        setFirstNodeId(template["first-node"]);
       } else {
         console.error(`Template not found: ${templateId}`);
       }
@@ -300,6 +317,18 @@ export default function EditorPage() {
     }
   }, [selectedTemplate, loadTemplate]);
 
+  // Update first node when nodes/edges change
+  useEffect(() => {
+    if (nodes.length === 0) {
+      setFirstNodeId(null);
+      return;
+    }
+    
+    const allTargets = new Set(edges.map((e) => e.target));
+    const firstNode = nodes.find((n) => !allTargets.has(n.id));
+    setFirstNodeId(firstNode ? firstNode.id : nodes[0]?.id || null);
+  }, [nodes, edges]);
+
   // Handle edge connections
   const onConnect = useCallback(
     (params: Edge | Connection) => {
@@ -308,11 +337,52 @@ export default function EditorPage() {
     [setEdges]
   );
 
+  // Handle edge deletion
+  const onEdgesDelete = useCallback(
+    (deleted: Edge[]) => {
+      setEdges((eds) => eds.filter((edge) => !deleted.some((d) => d.id === edge.id)));
+      setSelectedEdge(null);
+    },
+    [setEdges]
+  );
+
+  // Handle edge click
+  const onEdgeClick = useCallback((event: React.MouseEvent, edge: Edge) => {
+    setSelectedEdge(edge);
+    setSelectedNode(null);
+    setIsEditing(false);
+  }, []);
+
   // Handle node selection
   const onNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
     setSelectedNode(node);
+    setSelectedEdge(null);
     setIsEditing(true);
   }, []);
+
+  // Handle pane click to deselect
+  const onPaneClick = useCallback(() => {
+    setSelectedNode(null);
+    setSelectedEdge(null);
+    setIsEditing(false);
+  }, []);
+
+  // Keyboard shortcut for deleting edges/nodes
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.key === "Delete" || event.key === "Backspace") && !event.target) {
+        if (selectedEdge) {
+          setEdges((eds) => eds.filter((edge) => edge.id !== selectedEdge.id));
+          setSelectedEdge(null);
+        } else if (selectedNode) {
+          deleteNode();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedEdge, selectedNode, setEdges, deleteNode]);
 
   // Update node data
   const updateNodeData = useCallback((updates: Partial<CustomNodeData>) => {
@@ -361,13 +431,88 @@ export default function EditorPage() {
     setIsEditing(true);
   }, [setNodes]);
 
+  // Validate node map
+  const validateNodeMap = useCallback((nodeMap: NodeMap): string[] => {
+    const errors: string[] = [];
+
+    // Check for empty nodes
+    if (Object.keys(nodeMap.nodes).length === 0) {
+      errors.push("Template must have at least one node");
+    }
+
+    // Check for first-node validity
+    if (!nodeMap["first-node"]) {
+      errors.push("Template must have a first-node");
+    } else if (!nodeMap.nodes[nodeMap["first-node"]]) {
+      errors.push(`First node "${nodeMap["first-node"]}" does not exist in nodes`);
+    }
+
+    // Check for duplicate node IDs
+    const nodeIds = Object.keys(nodeMap.nodes);
+    const duplicates = nodeIds.filter((id, index) => nodeIds.indexOf(id) !== index);
+    if (duplicates.length > 0) {
+      errors.push(`Duplicate node IDs found: ${duplicates.join(", ")}`);
+    }
+
+    // Check each node has required fields
+    Object.entries(nodeMap.nodes).forEach(([nodeId, node]) => {
+      if (!node["node-id"]) {
+        errors.push(`Node "${nodeId}" is missing node-id`);
+      }
+      if (!node["node-type"]) {
+        errors.push(`Node "${nodeId}" is missing node-type`);
+      }
+      if (!node.component) {
+        errors.push(`Node "${nodeId}" is missing component`);
+      }
+      if (!node["component-version"]) {
+        errors.push(`Node "${nodeId}" is missing component-version`);
+      }
+      if (nodeId !== node["node-id"]) {
+        errors.push(`Node key "${nodeId}" does not match node-id "${node["node-id"]}"`);
+      }
+    });
+
+    // Check for orphaned nodes (nodes with no incoming edges that aren't first-node)
+    const allTargets = new Set(
+      Object.values(nodeMap.nodes)
+        .map((n) => n["next-node"])
+        .filter((id): id is NodeId => !!id)
+    );
+    Object.keys(nodeMap.nodes).forEach((nodeId) => {
+      if (nodeId !== nodeMap["first-node"] && !allTargets.has(nodeId)) {
+        // This is just a warning, not an error - orphaned nodes are allowed
+      }
+    });
+
+    return errors;
+  }, []);
+
   // Save template
   const saveTemplate = useCallback(async () => {
     if (!selectedTemplate) return;
     
     setSaving(true);
+    setValidationErrors([]);
+    
     try {
-      const nodeMap = convertFlowToNodeMap(nodes, edges, nodeMapMetadata, originalNodeMapId);
+      const nodeMap = convertFlowToNodeMap(
+        nodes,
+        edges,
+        nodeMapMetadata,
+        originalNodeMapId,
+        firstNodeId || undefined
+      );
+      
+      // Validate before saving
+      const errors = validateNodeMap(nodeMap);
+      if (errors.length > 0) {
+        setValidationErrors(errors);
+        alert(`Validation errors:\n${errors.join("\n")}`);
+        setSaving(false);
+        return;
+      }
+
       const response = await fetch(`/api/templates/${selectedTemplate}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -375,6 +520,7 @@ export default function EditorPage() {
       });
       
       if (response.ok) {
+        setValidationErrors([]);
         alert("Template saved successfully!");
       } else {
         const error = await response.json();
@@ -386,11 +532,11 @@ export default function EditorPage() {
     } finally {
       setSaving(false);
     }
-  }, [selectedTemplate, nodes, edges, nodeMapMetadata, originalNodeMapId]);
+  }, [selectedTemplate, nodes, edges, nodeMapMetadata, originalNodeMapId, firstNodeId, validateNodeMap]);
 
   // Export as JSON
   const exportAsJSON = useCallback(() => {
-    const nodeMap = convertFlowToNodeMap(nodes, edges, nodeMapMetadata, originalNodeMapId);
+    const nodeMap = convertFlowToNodeMap(nodes, edges, nodeMapMetadata, originalNodeMapId, firstNodeId || undefined);
     const dataStr = JSON.stringify(nodeMap, null, 2);
     const dataBlob = new Blob([dataStr], { type: "application/json" });
     const url = URL.createObjectURL(dataBlob);
@@ -401,7 +547,7 @@ export default function EditorPage() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, [nodes, edges, nodeMapMetadata, originalNodeMapId]);
+  }, [nodes, edges, nodeMapMetadata, originalNodeMapId, firstNodeId]);
 
   // Get components for a node type
   const getComponentsForNodeType = useCallback((nodeType: NodeType) => {
@@ -602,21 +748,125 @@ export default function EditorPage() {
 
       {/* ReactFlow Canvas */}
       <div className="h-full w-full pt-14">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onNodeClick={onNodeClick}
-          nodeTypes={nodeTypes}
-          fitView
-        >
-          <Background />
-          <Controls />
-          <MiniMap />
-        </ReactFlow>
+        {nodes.length === 0 ? (
+          <div className="flex items-center justify-center h-full">
+            <div className="text-center">
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                No Nodes
+              </h2>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                Click "Add Node" to create your first node
+              </p>
+              <button
+                onClick={addNode}
+                className="px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 transition-colors"
+              >
+                Add First Node
+              </button>
+            </div>
+          </div>
+        ) : (
+          <ReactFlow
+            nodes={nodes.map((node) => ({
+              ...node,
+              selected: node.id === selectedNode?.id,
+              style: {
+                ...node.style,
+                border: firstNodeId === node.id ? "3px solid #3b82f6" : undefined,
+              },
+            }))}
+            edges={edges.map((edge) => ({
+              ...edge,
+              selected: edge.id === selectedEdge?.id,
+            }))}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onEdgesDelete={onEdgesDelete}
+            onEdgeClick={onEdgeClick}
+            onNodeClick={onNodeClick}
+            onPaneClick={onPaneClick}
+            nodeTypes={nodeTypes}
+            fitView
+            deleteKeyCode={["Delete", "Backspace"]}
+            multiSelectKeyCode={["Meta", "Control"]}
+          >
+            <Background />
+            <Controls />
+            <MiniMap />
+          </ReactFlow>
+        )}
       </div>
+
+      {/* First Node Indicator */}
+      {firstNodeId && nodes.length > 0 && (
+        <div className="absolute bottom-4 left-4 bg-blue-500 text-white px-3 py-2 rounded-md shadow-lg z-10 text-sm">
+          <span className="font-semibold">First Node:</span>{" "}
+          <span className="font-mono">{firstNodeId}</span>
+        </div>
+      )}
+
+      {/* Selected Edge Panel */}
+      {selectedEdge && !isEditing && (
+        <div className="absolute top-16 right-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              Edge Connection
+            </h2>
+            <button
+              onClick={() => setSelectedEdge(null)}
+              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          
+          <div className="space-y-2 text-sm">
+            <div>
+              <span className="font-medium text-gray-700 dark:text-gray-300">From:</span>{" "}
+              <span className="font-mono text-gray-900 dark:text-gray-100">{selectedEdge.source}</span>
+            </div>
+            <div>
+              <span className="font-medium text-gray-700 dark:text-gray-300">To:</span>{" "}
+              <span className="font-mono text-gray-900 dark:text-gray-100">{selectedEdge.target}</span>
+            </div>
+            <button
+              onClick={() => {
+                setEdges((eds) => eds.filter((edge) => edge.id !== selectedEdge.id));
+                setSelectedEdge(null);
+              }}
+              className="w-full mt-4 px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition-colors text-sm font-medium"
+            >
+              Delete Connection
+            </button>
+            <p className="text-xs text-gray-500 mt-2">
+              Press Delete or Backspace to remove
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Validation Errors */}
+      {validationErrors.length > 0 && (
+        <div className="absolute bottom-4 right-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg shadow-lg z-10 p-4 max-w-md">
+          <h3 className="text-sm font-semibold text-red-900 dark:text-red-100 mb-2">
+            Validation Errors
+          </h3>
+          <ul className="list-disc list-inside space-y-1 text-xs text-red-800 dark:text-red-200">
+            {validationErrors.map((error, idx) => (
+              <li key={idx}>{error}</li>
+            ))}
+          </ul>
+          <button
+            onClick={() => setValidationErrors([])}
+            className="mt-2 text-xs text-red-600 dark:text-red-400 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Metadata Edit Panel */}
       {isMetadataEditing && (
@@ -690,16 +940,23 @@ export default function EditorPage() {
                 value={nodeData.nodeId}
                 onChange={(e) => {
                   const newId = e.target.value;
+                  
+                  // Check for duplicate
+                  const isDuplicate = nodes.some((n) => n.id === newId && n.id !== selectedNode.id);
+                  if (isDuplicate) {
+                    alert(`Node ID "${newId}" already exists`);
+                    return;
+                  }
+                  
                   // Update node ID in all places
                   setNodes((nds) =>
                     nds.map((node) =>
                       node.id === selectedNode.id
                         ? { ...node, id: newId, data: { ...node.data, nodeId: newId } }
-                        : node.id === newId
-                        ? { ...node, id: nodeData.nodeId, data: { ...node.data, nodeId: nodeData.nodeId } }
                         : node
                     )
                   );
+                  
                   // Update edges
                   setEdges((eds) =>
                     eds.map((edge) => ({
@@ -709,9 +966,31 @@ export default function EditorPage() {
                       target: edge.target === selectedNode.id ? newId : edge.target,
                     }))
                   );
+                  
+                  // Update first node if needed
+                  if (firstNodeId === selectedNode.id) {
+                    setFirstNodeId(newId);
+                  }
                 }}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
               />
+            </div>
+
+            {/* First Node Toggle */}
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={firstNodeId === nodeData.nodeId}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setFirstNodeId(nodeData.nodeId);
+                  }
+                }}
+                className="w-4 h-4"
+              />
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Set as First Node
+              </label>
             </div>
 
             {/* Node Type */}
