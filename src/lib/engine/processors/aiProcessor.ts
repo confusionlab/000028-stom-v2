@@ -319,6 +319,17 @@ export class AIProcessor implements AIProcessorInterface {
         queueSize: this.aiQueue.size,
         queueEntries: Array.from(this.aiQueue.keys())
       });
+      
+      // Remove write-data-id from tracking map on error as well
+      if (node["write-data-id"]) {
+        const baseDataId = node["write-data-id"].split(/[\[\.]/)[0];
+        const writeIds = this.writeDataIdMap.get(baseDataId) || [];
+        this.writeDataIdMap.set(
+          baseDataId,
+          writeIds.filter(id => id !== node["write-data-id"])
+        );
+      }
+      
       await engine.removeActiveInstance(nodeInstanceId);
     }
   }
@@ -329,10 +340,11 @@ export class AIProcessor implements AIProcessorInterface {
   isDataIdPending(dataId: string): boolean {
     const baseDataId = dataId.split(/[\[\.]/)[0];
     
-    // Check if any queue entry is writing to this data-id
+    // First check writeDataIdMap - if a write-data-id is tracked, it means something is writing to it
+    // This covers both enqueued items and items that are executing immediately but haven't created queue entry yet
     const writeIds = this.writeDataIdMap.get(baseDataId) || [];
     if (writeIds.length > 0) {
-      // Check if any of those write-data-ids have pending/processing entries
+      // Check if any of those write-data-ids have pending/processing entries in queue
       for (const writeDataId of writeIds) {
         // Try to find queue entry by matching write-data-id
         for (const entry of this.aiQueue.values()) {
@@ -342,9 +354,13 @@ export class AIProcessor implements AIProcessorInterface {
           }
         }
       }
+      // If write-data-id is tracked but not in queue yet, it means it's being processed immediately
+      // We should wait for it (this handles the race condition where writeDataIdMap is set before queue entry)
+      // Note: writeIds.length > 0 means at least one write operation is in progress
+      return true;
     }
     
-    // Also check direct queue entries
+    // Also check direct queue entries (in case they're not in writeDataIdMap yet)
     for (const entry of this.aiQueue.values()) {
       if (entry.status === "pending" || entry.status === "processing") {
         if (entry["write-data-id"]) {
