@@ -33,6 +33,7 @@ export const Renderer: React.FC<RendererProps> = ({
   const activeBlockRef = useRef<HTMLDivElement>(null);
   const [shouldAnimate, setShouldAnimate] = useState(true);
   const [userScrolling, setUserScrolling] = useState(false);
+  const [isAutoScrolling, setIsAutoScrolling] = useState(false);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastActiveBlockRef = useRef<{ nodeInstanceId: NodeInstanceId | null; status: string | null }>({
     nodeInstanceId: null,
@@ -158,9 +159,14 @@ export const Renderer: React.FC<RendererProps> = ({
       (currentBlockId === lastBlockId && lastStatus === "pending" && activeBlock.status === "active");
 
     if (shouldScroll) {
+      // Immediately mark that we're auto-scrolling so dimming is disabled before any scroll occurs
+      setIsAutoScrolling(true);
       // Use requestAnimationFrame to ensure DOM is rendered
       requestAnimationFrame(() => {
-        if (!activeBlockRef.current) return;
+        if (!activeBlockRef.current) {
+          setIsAutoScrolling(false);
+          return;
+        }
         
         const container = document.getElementById("renderer-container");
         const activeEl = activeBlockRef.current;
@@ -176,7 +182,12 @@ export const Renderer: React.FC<RendererProps> = ({
             scrollTo: { y: clampedScrollTop },
             duration: 1,
             ease: "power2.inOut",
+            onStart: () => setIsAutoScrolling(true),
+            onComplete: () => setIsAutoScrolling(false),
+            onInterrupt: () => setIsAutoScrolling(false),
           });
+        } else {
+          setIsAutoScrolling(false);
         }
       });
     }
@@ -342,11 +353,17 @@ export const Renderer: React.FC<RendererProps> = ({
           });
         }
       });
-  }, [scrollBasedOpacityMultiplier, timeline]);
+  }, [scrollBasedOpacityMultiplier]);
   useEffect(() => {
     const updateOpacity = () => {
       const container = document.getElementById("renderer-container");
       if (!container || !activeBlockRef.current) {
+        setScrollBasedOpacityMultiplier(1.0);
+        return;
+      }
+
+      // While auto-scrolling to center active block, disable dimming (force 1.0)
+      if (isAutoScrolling) {
         setScrollBasedOpacityMultiplier(1.0);
         return;
       }
@@ -378,7 +395,7 @@ export const Renderer: React.FC<RendererProps> = ({
         window.removeEventListener("resize", updateOpacity);
       };
     }
-  }, [activeBlock]);
+  }, [activeBlock, isAutoScrolling]);
 
   // Cleanup GSAP animations on unmount
   useEffect(() => {

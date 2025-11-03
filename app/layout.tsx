@@ -4,6 +4,7 @@ import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ConvexClientProvider } from "@/lib/convex-provider";
 import { StoreUserEffect } from "@/components/StoreUserEffect";
+import Link from "next/link";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -43,6 +44,12 @@ export default function RootLayout({
         <ClerkProvider>
           <ConvexClientProvider>
             <StoreUserEffect />
+            <Link
+              href="/"
+              className="fixed top-4 left-4 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 z-50 transition-colors"
+            >
+              Stom
+            </Link>
             {children}
           </ConvexClientProvider>
         </ClerkProvider>
