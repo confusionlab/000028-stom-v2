@@ -43,9 +43,10 @@ export const TextInput: React.FC<TextInputProps> = ({
   // Auto-resize textarea based on content
   const adjustTextareaHeight = () => {
     if (inputRef.current) {
-      // Reset height to auto to get accurate scrollHeight
+      // Reset height to get accurate scrollHeight
       inputRef.current.style.height = "0px";
-      inputRef.current.style.height = `${inputRef.current.scrollHeight}px`;
+      const scrollHeight = inputRef.current.scrollHeight;
+      inputRef.current.style.height = `${scrollHeight}px`;
     }
   };
 
@@ -115,7 +116,7 @@ export const TextInput: React.FC<TextInputProps> = ({
               {prompt}
             </div>
           </SplitTextAnimation>
-          <div className="font-serif text-3xl leading-relaxed text-foreground">
+          <div className="font-serif text-3xl leading-relaxed text-foreground p-0 m-0 box-border">
             {displayValue}
           </div>
         </div>
@@ -136,23 +137,21 @@ export const TextInput: React.FC<TextInputProps> = ({
             {prompt}
           </div>
         </SplitTextAnimation>
-        <div className="space-y-2" data-1p-ignore>
           <textarea
-            ref={inputRef}
+          ref={inputRef}
             value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              adjustTextareaHeight();
-            }}
+          onChange={(e) => {
+            setValue(e.target.value);
+            adjustTextareaHeight();
+          }}
             onKeyDown={handleKeyDown}
-            className="w-full font-serif text-3xl leading-relaxed resize-none focus:outline-none text-foreground bg-transparent border-none overflow-hidden"
+          className="w-full font-serif text-3xl leading-relaxed resize-none focus:outline-none text-foreground bg-transparent border-none overflow-hidden p-0 m-0 box-border"
             placeholder="Write your response here..."
             autoFocus
             autoComplete="off"
             data-1p-ignore
             data-lpignore="true"
           />
-        </div>
       </div>
     </Block>
   );

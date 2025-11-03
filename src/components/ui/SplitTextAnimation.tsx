@@ -38,18 +38,18 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
     const chars = split.chars;
     
     if (variant === "active" && shouldAnimate) {
-      gsap.set(chars, { opacity: 0, y: 50 });
-      gsap.to(chars, {
-        opacity: 1,
-        y: 0,
-        duration: 1.2,
-        stagger: 0.01,
-        ease: "power2.out",
-        onComplete: () => {
-          onComplete?.();
-        },
-      });
-      gsap.set(containerElement, { opacity: 1 });
+    gsap.set(chars, { opacity: 0, y: 50 });
+    gsap.to(chars, {
+      opacity: 1,
+      y: 0,
+      duration: 1.2,
+      stagger: 0.01,
+      ease: "power2.out",
+      onComplete: () => {
+        onComplete?.();
+      },
+    });
+    gsap.set(containerElement, { opacity: 1 });
     } else {
       // Snapshot (or no animation): ensure final visual state without motion
       gsap.set(chars, { opacity: 1, y: 0 });
