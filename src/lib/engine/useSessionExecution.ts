@@ -23,6 +23,31 @@ export function useSessionExecution(sessionId: SessionId) {
   } | null>(null);
   const [aiQueueState, setAiQueueState] = useState<any[]>([]);
   const [pageQueueState, setPageQueueState] = useState<any[]>([]);
+  const derivedActiveBlock = useMemo<ActiveBlock | null>(() => {
+    if (activeBlock) {
+      return activeBlock;
+    }
+
+    // Show pending placeholder for the first AI queue entry while waiting
+    const pendingEntry = aiQueueState.find(
+      (entry) => entry.status === "pending" || entry.status === "processing"
+    );
+
+    if (!pendingEntry) {
+      return null;
+    }
+
+    const placeholder: ActiveBlock = {
+      "node-instance-id": pendingEntry.nodeInstanceId,
+      status: "pending",
+      ui: {
+        component: "system/pending-placeholder@1.0.0",
+        props: {},
+      },
+    };
+
+    return placeholder;
+  }, [activeBlock, aiQueueState]);
   const managerRef = useRef<SessionExecutionManager | null>(null);
   const [managerReady, setManagerReady] = useState(false);
 
@@ -188,6 +213,11 @@ export function useSessionExecution(sessionId: SessionId) {
 
   // Update refs on each render with latest values
   onActiveBlockChangeRef.current = (block: ActiveBlock | null) => {
+    console.log("[ ACTIVE BLOCK ] state update", {
+      nodeInstanceId: block?.["node-instance-id"],
+      status: block?.status,
+      hasProps: !!block?.ui?.props,
+    });
     setActiveBlock(block);
   };
 
@@ -477,7 +507,7 @@ export function useSessionExecution(sessionId: SessionId) {
   }, [forceSave]);
 
   return {
-    activeBlock,
+    activeBlock: derivedActiveBlock,
     executionState: executionState || persistedExecutionState,
     nodeMap,
     continue: handleContinue,

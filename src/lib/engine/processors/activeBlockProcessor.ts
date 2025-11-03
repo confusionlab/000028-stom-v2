@@ -72,6 +72,22 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
     // Poll until all dependencies are ready
     if (isBlockedByDependency) {
       console.log("[ PIPELINE ] ActiveBlockProcessor waiting for dependencies:", requiredDataIds);
+      // Expose a pending placeholder so the UI can render PendingDots
+      const pendingBlock: ActiveBlock = {
+        "node-instance-id": nodeInstanceId,
+        status: "pending",
+        ui: {
+          component: `${node.component}@${node["component-version"]}`,
+          // While pending, UI props are not needed; keep minimal structure
+          props: {},
+        },
+      };
+      console.log("[ ACTIVE BLOCK ] pending", {
+        nodeInstanceId,
+        nodeId: node["node-id"],
+        requiredDataIds: Array.from(requiredDataIds),
+      });
+      this.onActiveBlockChange?.(pendingBlock);
       while (true) {
         let allReady = true;
         for (const dataId of requiredDataIds) {
@@ -89,6 +105,10 @@ export class ActiveBlockProcessor implements ActiveBlockProcessorInterface {
         await new Promise(resolve => setTimeout(resolve, 100));
       }
       console.log("[ PIPELINE ] ActiveBlockProcessor dependencies ready");
+      console.log("[ ACTIVE BLOCK ] dependencies ready", {
+        nodeInstanceId,
+        nodeId: node["node-id"],
+      });
     }
     
     // NOW resolve interpolations in props (all dependencies are ready)

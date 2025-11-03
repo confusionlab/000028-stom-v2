@@ -423,9 +423,14 @@ export const Renderer: React.FC<RendererProps> = ({
   };
 
   // Render pending placeholder
-  const renderPendingPlaceholder = (index: number) => (
-    <PendingDots key={`pending-${index}`} />
-  );
+  const renderPendingPlaceholder = (index: number) => {
+    console.log("[ RENDERER PENDING ]", {
+      index,
+      activeBlockId: activeBlock?.["node-instance-id"],
+      status: activeBlock?.status,
+    });
+    return <PendingDots key={`pending-${index}`} />;
+  };
 
   // Check if there are any history blocks
   const hasHistoryBlocks = useMemo(() => {
