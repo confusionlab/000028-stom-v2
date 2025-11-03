@@ -2,6 +2,22 @@ import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateObject, generateText } from "ai";
+import { AI_PROCESS_SYSTEM_PROMPT } from "./prompts/ai-process";
+import { AI_SELECT_SYSTEM_PROMPT } from "./prompts/ai-select";
+
+// System prompt template lookup
+const SYSTEM_PROMPT_TEMPLATES: Record<string, string> = {
+  "ai-process": AI_PROCESS_SYSTEM_PROMPT,
+  "ai-select": AI_SELECT_SYSTEM_PROMPT,
+};
+
+/**
+ * Resolves a system prompt template key to the actual prompt text.
+ * If the key doesn't exist, returns the key itself (for backward compatibility).
+ */
+function resolveSystemPrompt(templateKey: string): string {
+  return SYSTEM_PROMPT_TEMPLATES[templateKey] || templateKey;
+}
 
 // AI action for processing AI requests
 export const processAI = action({
@@ -17,6 +33,10 @@ export const processAI = action({
   handler: async (ctx, args) => {
     console.log("[ PIPELINE ] Convex AI action called, model:", args.request.model || "openai/google/gemini-2.5-flash-lite");
     
+    // Resolve system prompt template key to actual prompt text
+    const systemPrompt = resolveSystemPrompt(args.request.systemPromptTemplate);
+    console.log("[ PIPELINE ] Resolved system prompt template:", args.request.systemPromptTemplate, "to prompt length:", systemPrompt.length);
+    
     // Get the AI model from OpenRouter
     const openrouter = createOpenRouter({
       apiKey: process.env.OPENROUTER_API_KEY,
@@ -29,7 +49,7 @@ export const processAI = action({
         console.log("[ PIPELINE ] Convex AI generating structured output");
         const result = await generateObject({
           model,
-          system: args.request.systemPromptTemplate,
+          system: systemPrompt,
           prompt: args.request.userPrompt,
           schema: args.outputSchema,
         });
@@ -44,7 +64,7 @@ export const processAI = action({
         console.log("[ PIPELINE ] Convex AI generating text output");
         const result = await generateText({
           model,
-          system: args.request.systemPromptTemplate,
+          system: systemPrompt,
           prompt: args.request.userPrompt,
         });
 
