@@ -37,6 +37,13 @@ export const processAI = action({
     const systemPrompt = resolveSystemPrompt(args.request.systemPromptTemplate);
     console.log("[ PIPELINE ] Resolved system prompt template:", args.request.systemPromptTemplate, "to prompt length:", systemPrompt.length);
     
+    // Build the user prompt - append options if they exist in vars (for ai-select components)
+    let userPrompt = args.request.userPrompt;
+    if (args.request.vars && args.request.vars.options && Array.isArray(args.request.vars.options)) {
+      const optionsList = args.request.vars.options.map((opt: string, idx: number) => `${idx + 1}. ${opt}`).join('\n');
+      userPrompt = `${userPrompt}\n\nAvailable options:\n${optionsList}\n\nReturn only the selected option string (one of the options listed above).`;
+    }
+    
     // Get the AI model from OpenRouter
     const openrouter = createOpenRouter({
       apiKey: process.env.OPENROUTER_API_KEY,
@@ -50,7 +57,7 @@ export const processAI = action({
         const result = await generateObject({
           model,
           system: systemPrompt,
-          prompt: args.request.userPrompt,
+          prompt: userPrompt,
           schema: args.outputSchema,
         });
 
@@ -65,7 +72,7 @@ export const processAI = action({
         const result = await generateText({
           model,
           system: systemPrompt,
-          prompt: args.request.userPrompt,
+          prompt: userPrompt,
         });
 
         console.log("[ PIPELINE ] Convex AI text output completed");

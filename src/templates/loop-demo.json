@@ -48,7 +48,7 @@
       "component-version": "1.0.0",
       "props": {
         "switch": {
-          "var": "sentiment.last.selected",
+          "var": "sentiment.last",
           "cases": [
             {
               "value": "negative",

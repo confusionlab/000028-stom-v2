@@ -107,7 +107,13 @@ export class AIProcessor implements AIProcessorInterface {
           request: {
             "user-prompt": resolvedProps.userPrompt || "",
             "system-prompt-template": resolvedProps.systemPromptTemplate || "process",
-            vars: resolvedProps.vars || {},
+            vars: (() => {
+              const vars = { ...(resolvedProps.vars || {}) };
+              if (resolvedProps.options && Array.isArray(resolvedProps.options)) {
+                vars.options = resolvedProps.options;
+              }
+              return vars;
+            })(),
             model: resolvedProps.model || "google/gemini-2.5-flash-lite",
             "write-data-id": writeDataId || undefined,
           },
@@ -178,6 +184,12 @@ export class AIProcessor implements AIProcessorInterface {
 
     console.log("[ PIPELINE ] AIProcessor executing AI action:", nodeInstanceId);
 
+    // Build vars object - include options for ai-select components
+    const vars = { ...(props.vars || {}) };
+    if (props.options && Array.isArray(props.options)) {
+      vars.options = props.options;
+    }
+
     // Mark as processing
     const action = {
       type: "ai" as const,
@@ -185,7 +197,7 @@ export class AIProcessor implements AIProcessorInterface {
       request: {
         "user-prompt": props.userPrompt || "",
         "system-prompt-template": props.systemPromptTemplate || "process",
-        vars: props.vars || {},
+        vars: vars,
         model: props.model || "google/gemini-2.5-flash-lite",
         "write-data-id": node["write-data-id"] || undefined,
       },
@@ -230,7 +242,24 @@ export class AIProcessor implements AIProcessorInterface {
 
       // Validate and write data
       if (node["write-data-id"] && this.dataWriter) {
-        const writeData = outputSchema ? response.json : response.rawText;
+        // For string output schemas, generateObject may return the string directly or wrapped
+        // Extract the actual string value if needed
+        let writeData;
+        if (outputSchema && outputSchema.type === "string") {
+          // If outputSchema is a string type, the response.json should be the string directly
+          // But generateObject might wrap it, so handle both cases
+          if (typeof response.json === "string") {
+            writeData = response.json;
+          } else if (response.json && typeof response.json === "object") {
+            // If wrapped, try to extract (though this shouldn't happen with string schema)
+            writeData = Object.values(response.json)[0] || response.json;
+          } else {
+            writeData = response.json;
+          }
+        } else {
+          writeData = outputSchema ? response.json : response.rawText;
+        }
+        
         // Schema reference for AI output: component-id@version:outputSchema
         const schemaRef = `${node.component}@${node["component-version"]}:outputSchema`;
         await this.dataWriter.writeData(
