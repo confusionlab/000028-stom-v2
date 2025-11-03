@@ -20,43 +20,40 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
   onComplete,
 }) => {
   const textRef = useRef<HTMLDivElement>(null);
-  const hasAnimatedRef = useRef(false);
+  const hasInitializedRef = useRef(false);
 
   useEffect(() => {
-    if (!shouldAnimate || variant !== "active") return;
-    if (hasAnimatedRef.current) return;
+    // Initialize split once per instance so both active and snapshot share identical DOM
+    if (hasInitializedRef.current) return;
 
     const containerElement = containerRef?.current || textRef.current?.parentElement;
     if (!containerElement) return;
 
-    // Check if already animated
-    if (containerElement.getAttribute('data-animated') === '1') {
-      hasAnimatedRef.current = true;
-      return;
-    }
-
     const textElement = textRef.current;
     if (!textElement) return;
 
-    hasAnimatedRef.current = true;
+    hasInitializedRef.current = true;
 
     const split = new SplitText(textElement, { type: "chars" });
     const chars = split.chars;
     
-    gsap.set(chars, { opacity: 0, y: 50 });
-    gsap.to(chars, {
-      opacity: 1,
-      y: 0,
-      duration: 1.2,
-      stagger: 0.01,
-      ease: "power2.out",
-      onComplete: () => {
-        containerElement.setAttribute('data-animated', '1');
-        onComplete?.();
-      },
-    });
-
-    gsap.set(containerElement, { opacity: 1 });
+    if (variant === "active" && shouldAnimate) {
+      gsap.set(chars, { opacity: 0, y: 50 });
+      gsap.to(chars, {
+        opacity: 1,
+        y: 0,
+        duration: 1.2,
+        stagger: 0.01,
+        ease: "power2.out",
+        onComplete: () => {
+          onComplete?.();
+        },
+      });
+      gsap.set(containerElement, { opacity: 1 });
+    } else {
+      // Snapshot (or no animation): ensure final visual state without motion
+      gsap.set(chars, { opacity: 1, y: 0 });
+    }
   }, [shouldAnimate, variant, containerRef, onComplete]);
 
   return <div ref={textRef}>{children}</div>;
