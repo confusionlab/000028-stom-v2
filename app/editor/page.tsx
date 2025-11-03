@@ -437,6 +437,9 @@ export default function EditorPage() {
   });
   const [saving, setSaving] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [nextNodeSearch, setNextNodeSearch] = useState("");
+  const [nextNodeDropdownOpen, setNextNodeDropdownOpen] = useState(false);
+  const [nextNodeHighlightIndex, setNextNodeHighlightIndex] = useState(-1);
 
   // Fetch templates and components on mount
   useEffect(() => {
@@ -507,6 +510,35 @@ export default function EditorPage() {
     const firstNode = nodes.find((n) => !allTargets.has(n.id));
     setFirstNodeId(firstNode ? firstNode.id : nodes[0]?.id || null);
   }, [nodes, edges]);
+
+  // Sync nextNodeSearch with selected nextNode value
+  useEffect(() => {
+    if (selectedNode) {
+      const data = selectedNode.data as CustomNodeData;
+      const currentNextNode = data.nextNode;
+      if (currentNextNode) {
+        const node = nodes.find((n) => n.id === currentNextNode);
+        if (node) {
+          const nodeData = node.data as CustomNodeData;
+          const displayText = node.id + (nodeData.metadata?.label ? ` - ${nodeData.metadata.label}` : "");
+          setNextNodeSearch(displayText);
+        } else {
+          setNextNodeSearch("");
+        }
+      } else {
+        setNextNodeSearch("");
+      }
+      setNextNodeDropdownOpen(false);
+      setNextNodeHighlightIndex(-1);
+    }
+  }, [selectedNode?.id, selectedNode?.data, nodes]);
+
+  // Reset search when selectedNode changes
+  useEffect(() => {
+    setNextNodeSearch("");
+    setNextNodeDropdownOpen(false);
+    setNextNodeHighlightIndex(-1);
+  }, [selectedNode?.id]);
 
   // Handle edge connections
   const onConnect = useCallback(
@@ -1441,20 +1473,25 @@ export default function EditorPage() {
             )}
 
             {/* Next Node */}
-            <div>
+            <div className="relative">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Next Node
               </label>
-              <select
-                value={nodeData.nextNode || ""}
-                onChange={(e) => {
-                  const nextNodeId = e.target.value || undefined;
+              {(() => {
+                const handleNextNodeSelect = (nextNodeId: string | undefined) => {
                   updateNodeData({ nextNode: nextNodeId });
                   
                   // Update edges to reflect this connection
                   const existingEdge = edges.find(edge => edge.source === selectedNode.id);
                   
                   if (nextNodeId) {
+                    const selectedNodeOption = nodes.find((n) => n.id === nextNodeId);
+                    if (selectedNodeOption) {
+                      const data = selectedNodeOption.data as CustomNodeData;
+                      const displayText = nextNodeId + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                      setNextNodeSearch(displayText);
+                    }
+                    
                     if (existingEdge) {
                       // Update existing edge
                       setEdges((eds) =>
@@ -1485,21 +1522,103 @@ export default function EditorPage() {
                     // Remove edge if nextNode is cleared
                     setEdges((eds) => eds.filter(edge => edge.id !== existingEdge.id));
                   }
-                }}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-              >
-                <option value="">-- None --</option>
-                {nodes
+                  
+                  setNextNodeDropdownOpen(false);
+                  setNextNodeHighlightIndex(-1);
+                };
+
+                const filteredNodes = nodes
                   .filter((node) => node.id !== selectedNode.id && node.data)
-                  .map((node) => {
+                  .filter((node) => {
                     const data = node.data as CustomNodeData;
-                    return (
-                      <option key={node.id} value={node.id}>
-                        {node.id}{data.metadata?.label && ` - ${data.metadata.label}`}
-                      </option>
-                    );
-                  })}
-              </select>
+                    const displayText = node.id + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                    return displayText.toLowerCase().includes(nextNodeSearch.toLowerCase());
+                  });
+
+                return (
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={nextNodeSearch}
+                      onChange={(e) => {
+                        const searchValue = e.target.value;
+                        setNextNodeSearch(searchValue);
+                        setNextNodeDropdownOpen(true);
+                        setNextNodeHighlightIndex(-1);
+                        
+                        // If search is cleared, clear the nextNode
+                        if (searchValue === "") {
+                          handleNextNodeSelect(undefined);
+                        }
+                      }}
+                      onFocus={() => setNextNodeDropdownOpen(true)}
+                      onBlur={() => {
+                        // Delay closing to allow click events
+                        setTimeout(() => setNextNodeDropdownOpen(false), 200);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowDown") {
+                          e.preventDefault();
+                          setNextNodeDropdownOpen(true);
+                          setNextNodeHighlightIndex((prev) => 
+                            prev < filteredNodes.length - 1 ? prev + 1 : prev
+                          );
+                        } else if (e.key === "ArrowUp") {
+                          e.preventDefault();
+                          setNextNodeHighlightIndex((prev) => (prev > -1 ? prev - 1 : -1));
+                        } else if (e.key === "Enter") {
+                          e.preventDefault();
+                          if (nextNodeHighlightIndex >= 0 && filteredNodes[nextNodeHighlightIndex]) {
+                            handleNextNodeSelect(filteredNodes[nextNodeHighlightIndex].id);
+                          } else if (nextNodeHighlightIndex === -1) {
+                            handleNextNodeSelect(undefined);
+                          }
+                        } else if (e.key === "Escape") {
+                          setNextNodeDropdownOpen(false);
+                          setNextNodeHighlightIndex(-1);
+                        }
+                      }}
+                      placeholder="Type to search..."
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    />
+                    {nextNodeDropdownOpen && (
+                      <div className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-auto">
+                        {filteredNodes.length === 0 ? (
+                          <div className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">
+                            No nodes found
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleNextNodeSelect(undefined)}
+                              className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
+                                nextNodeHighlightIndex === -1 ? "bg-gray-100 dark:bg-gray-700" : ""
+                              }`}
+                            >
+                              -- None --
+                            </button>
+                            {filteredNodes.map((node, index) => {
+                              const data = node.data as CustomNodeData;
+                              const displayText = node.id + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                              return (
+                                <button
+                                  key={node.id}
+                                  onClick={() => handleNextNodeSelect(node.id)}
+                                  className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
+                                    nextNodeHighlightIndex === index ? "bg-gray-100 dark:bg-gray-700" : ""
+                                  }`}
+                                >
+                                  {displayText}
+                                </button>
+                              );
+                            })}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Metadata */}
