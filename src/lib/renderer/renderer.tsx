@@ -46,6 +46,8 @@ export const Renderer: React.FC<RendererProps> = ({
   const blockElementRefs = useRef<Map<NodeInstanceId, HTMLDivElement>>(new Map());
   // Store GSAP animation instances for cleanup
   const gsapAnimationsRef = useRef<Map<NodeInstanceId, gsap.core.Tween>>(new Map());
+  // Track which blocks have had initial opacity set to avoid resetting on re-renders
+  const initializedBlocksRef = useRef<Set<NodeInstanceId>>(new Set());
 
   // Combine block history and active block into timeline
   const timeline = useMemo(() => {
@@ -309,6 +311,8 @@ export const Renderer: React.FC<RendererProps> = ({
 
   // Update all blocks' opacity when scroll-based multiplier changes (except newly transitioned ones)
   useEffect(() => {
+    // Do not run scroll-based animations while auto-scrolling to center the active block
+    if (isAutoScrolling) return;
     const targetOpacity = scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.3;
     
     timeline
@@ -353,7 +357,7 @@ export const Renderer: React.FC<RendererProps> = ({
           });
         }
       });
-  }, [scrollBasedOpacityMultiplier]);
+  }, [scrollBasedOpacityMultiplier, isAutoScrolling]);
   useEffect(() => {
     const updateOpacity = () => {
       const container = document.getElementById("renderer-container");
@@ -456,17 +460,21 @@ export const Renderer: React.FC<RendererProps> = ({
                 ref={(el) => {
                   if (el) {
                     blockElementRefs.current.set(entry.nodeInstanceId, el);
-                    // Set initial opacity if block has a stored opacity
-                    const storedOpacity = blockOpacities.get(entry.nodeInstanceId);
-                    if (storedOpacity !== undefined) {
-                      gsap.set(el, { opacity: storedOpacity });
-                    } else {
-                      // Set default opacity based on scroll multiplier
-                      const defaultOpacity = scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.3;
-                      gsap.set(el, { opacity: defaultOpacity });
+                    // Only set initial opacity once per element to avoid resets on re-render
+                    if (!initializedBlocksRef.current.has(entry.nodeInstanceId)) {
+                      const storedOpacity = blockOpacities.get(entry.nodeInstanceId);
+                      if (storedOpacity !== undefined) {
+                        gsap.set(el, { opacity: storedOpacity });
+                      } else {
+                        // Set default opacity based on current scroll multiplier
+                        const defaultOpacity = scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.3;
+                        gsap.set(el, { opacity: defaultOpacity });
+                      }
+                      initializedBlocksRef.current.add(entry.nodeInstanceId);
                     }
                   } else {
                     blockElementRefs.current.delete(entry.nodeInstanceId);
+                    initializedBlocksRef.current.delete(entry.nodeInstanceId);
                   }
                 }}
               >
