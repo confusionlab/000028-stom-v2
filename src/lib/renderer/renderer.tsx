@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { ComponentMapper } from "@/components/ComponentMapper";
+import { PendingDots } from "@/components/ui/PendingDots";
 import type { BlockHistoryEntry, ActiveBlock, NodeInstanceId } from "../types";
 import { gsap } from "gsap";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
@@ -423,16 +424,7 @@ export const Renderer: React.FC<RendererProps> = ({
 
   // Render pending placeholder
   const renderPendingPlaceholder = (index: number) => (
-    <div
-      key={`pending-${index}`}
-      className="flex items-center justify-center"
-    >
-      <div className="flex gap-2">
-        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
-        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: "0.1s" }} />
-        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: "0.2s" }} />
-      </div>
-    </div>
+    <PendingDots key={`pending-${index}`} />
   );
 
   // Check if there are any history blocks
