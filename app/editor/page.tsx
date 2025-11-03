@@ -511,18 +511,82 @@ export default function EditorPage() {
   // Handle edge connections
   const onConnect = useCallback(
     (params: Edge | Connection) => {
-      setEdges((eds) => addEdge({ ...params, type: "floating", animated: true }, eds));
+      const source = params.source;
+      const target = params.target;
+      
+      // Validate source and target are strings
+      if (!source || !target) {
+        return;
+      }
+      
+      // Remove any existing edges from the same source (since next node can only be single)
+      setEdges((eds) => {
+        const filteredEdges = eds.filter((edge) => edge.source !== source);
+        
+        // Add the new edge
+        const newEdge: Edge = {
+          ...params,
+          id: `${source}-${target}`,
+          source,
+          target,
+          type: "floating",
+          animated: true,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+          },
+          style: { stroke: "#64748b", strokeWidth: 2 },
+        };
+        
+        return [...filteredEdges, newEdge];
+      });
+      
+      // Update the source node's nextNode data
+      setNodes((nds) =>
+        nds.map((node) =>
+          node.id === source
+            ? { ...node, data: { ...node.data, nextNode: target } }
+            : node
+        )
+      );
+      
+      // Update selectedNode if it's the source node
+      if (selectedNode && selectedNode.id === source) {
+        setSelectedNode({
+          ...selectedNode,
+          data: { ...selectedNode.data, nextNode: target },
+        });
+      }
     },
-    [setEdges]
+    [setEdges, setNodes, selectedNode]
   );
 
   // Handle edge deletion
   const onEdgesDelete = useCallback(
     (deleted: Edge[]) => {
-      setEdges((eds) => eds.filter((edge) => !deleted.some((d) => d.id === edge.id)));
+      setEdges((eds) => eds.filter((edge) => !deleted.some((d) => edge.id === d.id)));
+      
+      // Clear nextNode for source nodes whose edges were deleted
+      const sourceNodesToUpdate = new Set(deleted.map((edge) => edge.source));
+      
+      setNodes((nds) =>
+        nds.map((node) =>
+          sourceNodesToUpdate.has(node.id)
+            ? { ...node, data: { ...node.data, nextNode: undefined } }
+            : node
+        )
+      );
+      
+      // Update selectedNode if its edge was deleted
+      if (selectedNode && sourceNodesToUpdate.has(selectedNode.id)) {
+        setSelectedNode({
+          ...selectedNode,
+          data: { ...selectedNode.data, nextNode: undefined },
+        });
+      }
+      
       setSelectedEdge(null);
     },
-    [setEdges]
+    [setEdges, setNodes, selectedNode]
   );
 
   // Handle edge click
@@ -577,6 +641,24 @@ export default function EditorPage() {
       if ((event.key === "Delete" || event.key === "Backspace") && !event.target) {
         if (selectedEdge) {
           setEdges((eds) => eds.filter((edge) => edge.id !== selectedEdge.id));
+          
+          // Clear nextNode for the source node
+          setNodes((nds) =>
+            nds.map((node) =>
+              node.id === selectedEdge.source
+                ? { ...node, data: { ...node.data, nextNode: undefined } }
+                : node
+            )
+          );
+          
+          // Update selectedNode if it's the source node
+          if (selectedNode && selectedNode.id === selectedEdge.source) {
+            setSelectedNode({
+              ...selectedNode,
+              data: { ...selectedNode.data, nextNode: undefined },
+            });
+          }
+          
           setSelectedEdge(null);
         } else if (selectedNode) {
           deleteNode();
@@ -586,7 +668,7 @@ export default function EditorPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedEdge, selectedNode, setEdges, deleteNode]);
+  }, [selectedEdge, selectedNode, setEdges, setNodes, deleteNode]);
 
   // Add new node
   const addNode = useCallback(() => {
@@ -1016,6 +1098,24 @@ export default function EditorPage() {
             <button
               onClick={() => {
                 setEdges((eds) => eds.filter((edge) => edge.id !== selectedEdge.id));
+                
+                // Clear nextNode for the source node
+                setNodes((nds) =>
+                  nds.map((node) =>
+                    node.id === selectedEdge.source
+                      ? { ...node, data: { ...node.data, nextNode: undefined } }
+                      : node
+                  )
+                );
+                
+                // Update selectedNode if it's the source node
+                if (selectedNode && selectedNode.id === selectedEdge.source) {
+                  setSelectedNode({
+                    ...selectedNode,
+                    data: { ...selectedNode.data, nextNode: undefined },
+                  });
+                }
+                
                 setSelectedEdge(null);
               }}
               className="w-full mt-4 px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition-colors text-sm font-medium"
