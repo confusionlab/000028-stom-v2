@@ -30,6 +30,10 @@ export const Renderer: React.FC<RendererProps> = ({
   const [shouldAnimate, setShouldAnimate] = useState(true);
   const [userScrolling, setUserScrolling] = useState(false);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastActiveBlockRef = useRef<{ nodeInstanceId: NodeInstanceId | null; status: string | null }>({
+    nodeInstanceId: null,
+    status: null,
+  });
 
   // Combine block history and active block into timeline
   const timeline = useMemo(() => {
@@ -101,30 +105,68 @@ export const Renderer: React.FC<RendererProps> = ({
     }
   }, []);
 
-  // Auto-scroll to active block when it becomes active (if user isn't scrolling)
+  // Auto-scroll to active block only when it's first mounted or transitions from pending to active
   useEffect(() => {
-    if (
-      activeBlock?.status === "active" &&
-      activeBlockRef.current &&
-      !userScrolling
-    ) {
-      const container = document.getElementById("renderer-container");
-      if (container && activeBlockRef.current) {
-        const activeRect = activeBlockRef.current.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
-        const containerCenter = containerRect.top + containerRect.height / 2;
-        const activeCenter = activeRect.top + activeRect.height / 2;
+    // Reset ref if activeBlock becomes null
+    if (!activeBlock) {
+      lastActiveBlockRef.current = {
+        nodeInstanceId: null,
+        status: null,
+      };
+      return;
+    }
 
-        // Only scroll if active block center is not near viewport center
-        if (Math.abs(activeCenter - containerCenter) > 100) {
+    // Update ref for pending status but don't scroll
+    if (activeBlock.status === "pending") {
+      lastActiveBlockRef.current = {
+        nodeInstanceId: activeBlock["node-instance-id"],
+        status: activeBlock.status,
+      };
+      return;
+    }
+
+    // Only proceed if status is active and we have a ref
+    if (activeBlock.status !== "active" || !activeBlockRef.current || userScrolling) {
+      // Update ref even if we don't scroll
+      lastActiveBlockRef.current = {
+        nodeInstanceId: activeBlock["node-instance-id"],
+        status: activeBlock.status,
+      };
+      return;
+    }
+
+    const currentBlockId = activeBlock["node-instance-id"];
+    const lastBlockId = lastActiveBlockRef.current.nodeInstanceId;
+    const lastStatus = lastActiveBlockRef.current.status;
+
+    // Only scroll if:
+    // 1. This is a new active block (different node-instance-id)
+    // 2. OR the same block transitioned from pending to active
+    const shouldScroll =
+      currentBlockId !== lastBlockId ||
+      (currentBlockId === lastBlockId && lastStatus === "pending" && activeBlock.status === "active");
+
+    if (shouldScroll) {
+      // Use requestAnimationFrame to ensure DOM is rendered
+      requestAnimationFrame(() => {
+        if (!activeBlockRef.current) return;
+        
+        const container = document.getElementById("renderer-container");
+        if (container && activeBlockRef.current) {
           activeBlockRef.current.scrollIntoView({
             behavior: "smooth",
             block: "center",
           });
         }
-      }
+      });
     }
-  }, [activeBlock?.status, userScrolling]);
+
+    // Update ref after checking
+    lastActiveBlockRef.current = {
+      nodeInstanceId: currentBlockId,
+      status: activeBlock.status,
+    };
+  }, [activeBlock?.status, activeBlock?.["node-instance-id"], userScrolling]);
 
   // Calculate opacity for history blocks based on scroll position
   const [historyOpacity, setHistoryOpacity] = useState(0.4);
@@ -184,11 +226,19 @@ export const Renderer: React.FC<RendererProps> = ({
     </div>
   );
 
+  // Check if there are any history blocks
+  const hasHistoryBlocks = useMemo(() => {
+    return (blockHistory?.history?.length || 0) > 0;
+  }, [blockHistory]);
+
   return (
     <div
       id="renderer-container"
       className="w-full h-screen overflow-y-auto bg-gray-50 dark:bg-black flex flex-col"
-      style={{ padding: 0 }}
+      style={{ 
+        padding: 0,
+        paddingBottom: hasHistoryBlocks ? '50vh' : 0
+      }}
     >
         {/* History blocks with opacity control */}
         <div style={{ opacity: historyOpacity, transition: "opacity 0.3s" }}>
