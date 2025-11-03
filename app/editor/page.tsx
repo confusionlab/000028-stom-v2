@@ -15,6 +15,8 @@ import {
   Handle,
   Position,
   MarkerType,
+  getBezierPath,
+  useReactFlow,
 } from "reactflow";
 import "reactflow/dist/style.css";
 import type { NodeMap, NodeObject, NodeId, NodeType, BranchSwitch } from "@/lib/types";
@@ -109,6 +111,188 @@ const nodeTypes = {
   customNode: CustomNode,
 };
 
+// Utility function to get edge parameters for floating edges
+const getEdgeParams = (source: Node, target: Node) => {
+  const sourceNode = source;
+  const targetNode = target;
+
+  if (!sourceNode || !targetNode) {
+    return {
+      sx: 0,
+      sy: 0,
+      tx: 0,
+      ty: 0,
+      sourcePos: Position.Top,
+      targetPos: Position.Top,
+    };
+  }
+
+  const sourceWidth = sourceNode.width || 0;
+  const sourceHeight = sourceNode.height || 0;
+  const targetWidth = targetNode.width || 0;
+  const targetHeight = targetNode.height || 0;
+
+  const sourcePosition = sourceNode.position;
+  const targetPosition = targetNode.position;
+
+  // Calculate center positions
+  const sourceCenterX = sourcePosition.x + sourceWidth / 2;
+  const sourceCenterY = sourcePosition.y + sourceHeight / 2;
+  const targetCenterX = targetPosition.x + targetWidth / 2;
+  const targetCenterY = targetPosition.y + targetHeight / 2;
+
+  // Calculate direction from source to target
+  const dx = targetCenterX - sourceCenterX;
+  const dy = targetCenterY - sourceCenterY;
+
+  // Determine source position
+  let sx = sourceCenterX;
+  let sy = sourceCenterY;
+  let sourcePos = Position.Top;
+
+  if (Math.abs(dx) > Math.abs(dy)) {
+    // Horizontal connection
+    sx = dx > 0 ? sourcePosition.x + sourceWidth : sourcePosition.x;
+    sy = sourceCenterY;
+    sourcePos = dx > 0 ? Position.Right : Position.Left;
+  } else {
+    // Vertical connection
+    sx = sourceCenterX;
+    sy = dy > 0 ? sourcePosition.y + sourceHeight : sourcePosition.y;
+    sourcePos = dy > 0 ? Position.Bottom : Position.Top;
+  }
+
+  // Determine target position
+  let tx = targetCenterX;
+  let ty = targetCenterY;
+  let targetPos = Position.Top;
+
+  if (Math.abs(dx) > Math.abs(dy)) {
+    // Horizontal connection
+    tx = dx > 0 ? targetPosition.x : targetPosition.x + targetWidth;
+    ty = targetCenterY;
+    targetPos = dx > 0 ? Position.Left : Position.Right;
+  } else {
+    // Vertical connection
+    tx = targetCenterX;
+    ty = dy > 0 ? targetPosition.y : targetPosition.y + targetHeight;
+    targetPos = dy > 0 ? Position.Top : Position.Bottom;
+  }
+
+  return { sx, sy, tx, ty, sourcePos, targetPos };
+};
+
+// Floating Edge Component
+const FloatingEdge = ({
+  id,
+  source,
+  target,
+  markerEnd,
+  style,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  sourcePosition,
+  targetPosition,
+}: any) => {
+  const { getNode } = useReactFlow();
+  const sourceNode = getNode(source);
+  const targetNode = getNode(target);
+
+  if (!sourceNode || !targetNode) {
+    return null;
+  }
+
+  const { sx, sy, tx, ty, sourcePos, targetPos } = getEdgeParams(sourceNode, targetNode);
+
+  const [edgePath] = getBezierPath({
+    sourceX: sx,
+    sourceY: sy,
+    sourcePosition: sourcePos,
+    targetPosition: targetPos,
+    targetX: tx,
+    targetY: ty,
+  });
+
+  return (
+    <path
+      id={id}
+      className="react-flow__edge-path"
+      d={edgePath}
+      markerEnd={markerEnd}
+      style={style}
+    />
+  );
+};
+
+// Floating Connection Line Component
+const FloatingConnectionLine = ({
+  fromX,
+  fromY,
+  toX,
+  toY,
+  fromPosition,
+  toPosition,
+  fromNode,
+}: any) => {
+  if (!fromNode) {
+    return null;
+  }
+
+  // Calculate points based on source node dimensions
+  const sourceWidth = fromNode.width || 0;
+  const sourceHeight = fromNode.height || 0;
+  const sourcePosX = fromNode.position.x;
+  const sourcePosY = fromNode.position.y;
+  
+  // Determine source connection point based on direction
+  const dx = toX - (sourcePosX + sourceWidth / 2);
+  const dy = toY - (sourcePosY + sourceHeight / 2);
+  
+  let sx = sourcePosX + sourceWidth / 2;
+  let sy = sourcePosY + sourceHeight / 2;
+  
+  if (Math.abs(dx) > Math.abs(dy)) {
+    sx = dx > 0 ? sourcePosX + sourceWidth : sourcePosX;
+  } else {
+    sy = dy > 0 ? sourcePosY + sourceHeight : sourcePosY;
+  }
+
+  const [edgePath] = getBezierPath({
+    sourceX: sx,
+    sourceY: sy,
+    sourcePosition: fromPosition,
+    targetPosition: toPosition,
+    targetX: toX,
+    targetY: toY,
+  });
+
+  return (
+    <g>
+      <path
+        fill="none"
+        stroke="#64748b"
+        strokeWidth={2}
+        className="animated"
+        d={edgePath}
+      />
+      <circle
+        cx={toX}
+        cy={toY}
+        fill="#fff"
+        r={3}
+        stroke="#64748b"
+        strokeWidth={2}
+      />
+    </g>
+  );
+};
+
+const edgeTypes = {
+  floating: FloatingEdge,
+};
+
 // Convert NodeMap to ReactFlow nodes and edges
 const convertNodeMapToFlow = (nodeMap: NodeMap): { nodes: Node[]; edges: Edge[] } => {
   const nodes: Node[] = [];
@@ -141,6 +325,7 @@ const convertNodeMapToFlow = (nodeMap: NodeMap): { nodes: Node[]; edges: Edge[] 
         id: `${nodeId}-${node["next-node"]}`,
         source: nodeId,
         target: node["next-node"],
+        type: "floating",
         markerEnd: {
           type: MarkerType.ArrowClosed,
         },
@@ -326,7 +511,7 @@ export default function EditorPage() {
   // Handle edge connections
   const onConnect = useCallback(
     (params: Edge | Connection) => {
-      setEdges((eds) => addEdge({ ...params, animated: true }, eds));
+      setEdges((eds) => addEdge({ ...params, type: "floating", animated: true }, eds));
     },
     [setEdges]
   );
@@ -781,6 +966,8 @@ export default function EditorPage() {
             onNodeClick={onNodeClick}
             onPaneClick={onPaneClick}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            connectionLineComponent={FloatingConnectionLine}
             fitView
             deleteKeyCode={["Delete", "Backspace"]}
             multiSelectionKeyCode={["Meta", "Control"]}
