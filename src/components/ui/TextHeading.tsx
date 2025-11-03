@@ -6,6 +6,7 @@ import { Block } from "./Block";
 export interface TextHeadingProps {
   smallText?: string;
   heading: string;
+  textColor?: 'white' | 'black';
   variant?: "active" | "snapshot";
   shouldAnimate?: boolean;
   nodeInstanceId: string;
@@ -16,6 +17,7 @@ export interface TextHeadingProps {
 export const TextHeading: React.FC<TextHeadingProps> = ({
   smallText,
   heading,
+  textColor = 'black',
   variant = "active",
   shouldAnimate = false,
   onContinue,
@@ -42,25 +44,23 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
       const container = containerRef.current;
       if (!container) return;
       
-      // Use requestAnimationFrame to ensure DOM is fully rendered
-      requestAnimationFrame(() => {
-        const containerHeight = container.offsetHeight;
-        const viewportHeight = window.innerHeight;
-        const padding = Math.max(0, (viewportHeight - containerHeight) / 2);
-        setTopPadding(padding);
-      });
+      const windowHeight = window.innerHeight;
+      const headingHeight = container.offsetHeight;
+      // Calculate padding to center the heading in the viewport
+      const calculatedPadding = Math.max(0, (windowHeight - headingHeight) / 2);
+      setTopPadding(calculatedPadding);
     };
 
-    // Initial calculation after a small delay to ensure rendering
-    const timeoutId = setTimeout(calculatePadding, 0);
-    
-    // Recalculate on resize
-    window.addEventListener("resize", calculatePadding);
-    
-    return () => {
-      clearTimeout(timeoutId);
-      window.removeEventListener("resize", calculatePadding);
+    // Calculate padding on mount
+    calculatePadding();
+
+    // Recalculate on window resize
+    const handleResize = () => {
+      calculatePadding();
     };
+
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, [variant, heading, smallText]);
 
   return (
@@ -71,15 +71,30 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
         paddingTop: topPadding !== undefined ? `${topPadding}px` : undefined,
       }}
     >
-      <div ref={containerRef}>
+      <div 
+        ref={containerRef}
+        className="text-center space-y-2"
+      >
         {smallText && (
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+          <div 
+            className="text-sm uppercase tracking-wider"
+            style={{ 
+              color: textColor === 'white' ? 'rgba(255, 255, 255, 0.75)' : 'rgba(55, 65, 81, 0.9)',
+              transition: 'color 0.3s ease'
+            }}
+          >
             {smallText}
-          </p>
+          </div>
         )}
-        <h2 className="text-3xl text-gray-900 dark:text-gray-100">
+        <div 
+          className="text-7xl"
+          style={{ 
+            color: textColor === 'white' ? '#ffffff' : '#111827',
+            transition: 'color 0.3s ease'
+          }}
+        >
           {heading}
-        </h2>
+        </div>
       </div>
     </Block>
   );
