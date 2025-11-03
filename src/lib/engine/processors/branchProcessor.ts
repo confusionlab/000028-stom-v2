@@ -28,8 +28,8 @@ export class BranchProcessor implements BranchProcessorInterface {
 
     // Get switch configuration from props
     const switchConfig: BranchSwitch = node.props.switch;
-    if (!switchConfig || !switchConfig.var || !switchConfig.cases) {
-      throw new Error("Branch node missing switch configuration in props");
+    if (!switchConfig || !switchConfig.var || !switchConfig.cases || !switchConfig.default) {
+      throw new Error("Branch node missing switch configuration in props (requires var, cases, and default)");
     }
 
     // Extract data dependencies from switch.var BEFORE resolution

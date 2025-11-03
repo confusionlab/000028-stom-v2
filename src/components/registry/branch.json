@@ -34,10 +34,10 @@
           },
           "default": {
             "type": "string",
-            "description": "Optional default node ID to route to if no case matches"
+            "description": "Default node ID to route to if no case matches"
           }
         },
-        "required": ["var", "cases"]
+        "required": ["var", "cases", "default"]
       }
     },
     "required": ["switch"]

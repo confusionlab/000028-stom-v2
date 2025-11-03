@@ -964,7 +964,7 @@ const pages = await ctx.db
     "cases": [
       { "value": any, "to": "node-id" }
     ],
-    "default?": "node-id"
+    "default": "node-id"
   },
   "result": {
     "var": "string",
@@ -973,7 +973,7 @@ const pages = await ctx.db
       "value": any,
       "to": "node-id"
     },
-    "routedTo": "node-id | undefined"
+    "routedTo": "node-id"
   }
 }
 ```

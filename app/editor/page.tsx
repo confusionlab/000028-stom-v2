@@ -1127,7 +1127,7 @@ export default function EditorPage() {
                 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Default Node ID (optional)
+                    Default Node ID <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -1140,12 +1140,13 @@ export default function EditorPage() {
                             ...nodeData.props.switch,
                             var: nodeData.props.switch?.var || "",
                             cases: nodeData.props.switch?.cases || [],
-                            default: e.target.value || undefined,
+                            default: e.target.value,
                           },
                         },
                       });
                     }}
                     placeholder="node-default"
+                    required
                     className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                   />
                 </div>

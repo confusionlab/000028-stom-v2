@@ -58,7 +58,8 @@
               "value": "positive",
               "to": "node-success"
             }
-          ]
+          ],
+          "default": "node-try-again"
         }
       },
       "metadata": {

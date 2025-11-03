@@ -30,7 +30,7 @@ export interface NodeObject {
 export interface BranchSwitch {
   var: string; // Variable path to check (e.g., "option.last.selected")
   cases: BranchCase[];
-  default?: NodeId; // Optional default route
+  default: NodeId; // Required default route (used when no case matches)
 }
 
 export interface BranchCase {
@@ -136,7 +136,7 @@ export interface BranchSwitchResult {
   var: string;
   varValue: any; // Resolved value of the variable
   matchedCase?: BranchCase;
-  routedTo: NodeId | undefined;
+  routedTo: NodeId; // Always defined since default is required
 }
 
 export interface BranchAction {
