@@ -3,6 +3,33 @@
  */
 
 /**
+ * Extract base data-id from a path string (handles .last, .first, indices, and properties)
+ * Examples:
+ * - "name.last" → "name"
+ * - "name.last.value" → "name"
+ * - "name[0]" → "name"
+ * - "name.field" → "name"
+ * - "name" → "name"
+ */
+function extractBaseDataId(path: string): string {
+  if (path.includes('.last.')) {
+    return path.split('.last.')[0];
+  } else if (path.includes('.first.')) {
+    return path.split('.first.')[0];
+  } else if (path.endsWith('.last')) {
+    return path.slice(0, -5); // remove .last
+  } else if (path.endsWith('.first')) {
+    return path.slice(0, -6); // remove .first
+  } else if (path.includes('[')) {
+    return path.split('[')[0];
+  } else if (path.includes('.')) {
+    // Simple nested property: dataId.field → dataId
+    return path.split('.')[0];
+  }
+  return path;
+}
+
+/**
  * Extract all base data-ids referenced in an interpolation string or object
  * Returns a set of base data-ids (without indices or properties)
  */
@@ -15,28 +42,7 @@ export function extractDataIds(data: any): Set<string> {
       const matches = value.matchAll(/\$\{([^}]+)\}/g);
       for (const match of matches) {
         const path = match[1];
-        // Extract base data-id: everything before [ or . (including special .last or .first)
-        // Handle patterns like:
-        // - name.last → name
-        // - name.last.value → name
-        // - name[0] → name
-        // - name.field → name
-        let baseDataId = path;
-        if (path.includes('.last.')) {
-          baseDataId = path.split('.last.')[0];
-        } else if (path.includes('.first.')) {
-          baseDataId = path.split('.first.')[0];
-        } else if (path.endsWith('.last')) {
-          baseDataId = path.slice(0, -5); // remove .last
-        } else if (path.endsWith('.first')) {
-          baseDataId = path.slice(0, -6); // remove .first
-        } else if (path.includes('[')) {
-          baseDataId = path.split('[')[0];
-        } else if (path.includes('.')) {
-          // Simple nested property: dataId.field → dataId
-          baseDataId = path.split('.')[0];
-        }
-        
+        const baseDataId = extractBaseDataId(path);
         if (baseDataId) {
           dataIds.add(baseDataId);
         }
@@ -45,8 +51,12 @@ export function extractDataIds(data: any): Set<string> {
       value.forEach(extractFromValue);
     } else if (value && typeof value === 'object') {
       // Check for branch condition variable references: { var: "data-id" }
+      // Extract base data-id from the variable path (e.g., "journal-analysis.last.sentiment" → "journal-analysis")
       if (value.var && typeof value.var === 'string') {
-        dataIds.add(value.var);
+        const baseDataId = extractBaseDataId(value.var);
+        if (baseDataId) {
+          dataIds.add(baseDataId);
+        }
       }
       Object.values(value).forEach(extractFromValue);
     }

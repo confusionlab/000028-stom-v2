@@ -242,6 +242,11 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
   };
 
   const formatBranchCondition = (condition: any): string => {
+    // Handle undefined/null conditions
+    if (condition == null) {
+      return "undefined";
+    }
+    
     if (condition.op) {
       // Logical operation
       const args = condition.args?.map((arg: any) => formatBranchCondition(arg)).join(` ${condition.op.toUpperCase()} `);
