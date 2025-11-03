@@ -2,8 +2,17 @@ import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateObject, generateText } from "ai";
-import { AI_PROCESS_SYSTEM_PROMPT } from "./prompts/ai_process";
-import { AI_SELECT_SYSTEM_PROMPT } from "./prompts/ai_select";
+
+// System prompt templates
+const AI_PROCESS_SYSTEM_PROMPT = `You are a helpful AI assistant that processes user input and provides useful responses.
+
+Your task is to process the user's request and respond appropriately. Give same lowercase as input. Be concise, helpful, and accurate.`;
+
+const AI_SELECT_SYSTEM_PROMPT = `You are a helpful AI assistant that selects from given options based on user input.
+
+Your task is to analyze the user's input and select the most appropriate option from the provided list.
+
+IMPORTANT: You must return ONLY the selected option string. Do not include any descriptions, explanations, or additional text. Do not format the output in any way. Do not bold, italic, or underline the selected option. Just return plain text. Return just the option string that matches one of the provided options exactly.`;
 
 // System prompt template lookup
 const SYSTEM_PROMPT_TEMPLATES: Record<string, string> = {
