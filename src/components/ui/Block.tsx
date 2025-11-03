@@ -23,9 +23,7 @@ export const Block: React.FC<BlockProps> = ({
 }) => {
   return (
     <div
-      className={`max-w-3xl mx-auto py-8 transition-opacity duration-300 ${
-        variant === "snapshot" ? "opacity-40" : "opacity-100"
-      } ${className}`}
+      className={`max-w-3xl mx-auto py-8 ${className}`}
       style={{
         animation: shouldAnimate ? "fadeIn 0.3s ease-in" : undefined,
         ...style,

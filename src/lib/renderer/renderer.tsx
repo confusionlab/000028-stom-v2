@@ -180,25 +180,30 @@ export const Renderer: React.FC<RendererProps> = ({
 
       const containerRect = container.getBoundingClientRect();
       const activeRect = activeBlockRef.current.getBoundingClientRect();
-      const containerCenter = containerRect.top + containerRect.height / 2;
-      const activeCenter = activeRect.top + activeRect.height / 2;
+      
+      // Viewport midpoint
+      const viewportMidpoint = containerRect.top + containerRect.height / 2;
+      // Active block top position
+      const activeBlockTop = activeRect.top;
 
-      // If active block center is below viewport center, set all to 100% opacity
-      if (activeCenter > containerCenter + 50) {
+      // If active block is scrolled below the midpoint of the viewport, set to 100% opacity
+      if (activeBlockTop > viewportMidpoint) {
         setHistoryOpacity(1.0);
-      } else if (activeCenter < containerCenter - 40) {
-        setHistoryOpacity(0.4);
       } else {
-        // Between thresholds, keep current opacity (hysteresis)
-        // Don't change opacity
+        setHistoryOpacity(0.4);
       }
     };
 
     const container = document.getElementById("renderer-container");
     if (container) {
       container.addEventListener("scroll", updateOpacity);
+      // Also listen to resize events in case viewport changes
+      window.addEventListener("resize", updateOpacity);
       updateOpacity();
-      return () => container.removeEventListener("scroll", updateOpacity);
+      return () => {
+        container.removeEventListener("scroll", updateOpacity);
+        window.removeEventListener("resize", updateOpacity);
+      };
     }
   }, [activeBlock]);
 
