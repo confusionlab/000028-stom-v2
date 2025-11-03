@@ -17,13 +17,20 @@ import {
   MarkerType,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import type { NodeMap, NodeObject, NodeId, NodeType } from "@/lib/types";
+import type { NodeMap, NodeObject, NodeId, NodeType, BranchCondition, BranchArg } from "@/lib/types";
 
 interface Template {
   id: string;
   name: string;
   description: string;
   icon: string;
+}
+
+interface ComponentRegistry {
+  "component-id": string;
+  version: string;
+  "node-types": NodeType[];
+  propsSchema: any;
 }
 
 interface CustomNodeData {
@@ -34,6 +41,7 @@ interface CustomNodeData {
   props: Record<string, any>;
   writeDataId?: string;
   nextNode?: NodeId;
+  branchCondition?: BranchCondition;
   metadata?: {
     label?: string;
     notes?: string;
@@ -79,6 +87,9 @@ const CustomNode = ({ data }: { data: CustomNodeData }) => {
           {data.nextNode && (
             <div>Next: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{data.nextNode}</code></div>
           )}
+          {data.branchCondition && (
+            <div>Branch: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">Condition</code></div>
+          )}
         </div>
       </div>
       
@@ -98,11 +109,10 @@ const convertNodeMapToFlow = (nodeMap: NodeMap): { nodes: Node[]; edges: Edge[] 
   const nodes: Node[] = [];
   const edges: Edge[] = [];
   
-  const nodePositions: Record<NodeId, { x: number; y: number }> = {};
   const layout = generateLayout(nodeMap);
   
-  Object.entries(nodeMap.nodes).forEach(([nodeId, node], index) => {
-    const position = layout[nodeId] || { x: 0, y: index * 150 };
+  Object.entries(nodeMap.nodes).forEach(([nodeId, node]) => {
+    const position = layout[nodeId] || { x: 0, y: 0 };
     
     nodes.push({
       id: nodeId,
@@ -116,6 +126,7 @@ const convertNodeMapToFlow = (nodeMap: NodeMap): { nodes: Node[]; edges: Edge[] 
         props: node.props,
         writeDataId: node["write-data-id"],
         nextNode: node["next-node"],
+        branchCondition: node["branch-condition"],
         metadata: node.metadata,
       },
     });
@@ -168,7 +179,12 @@ const generateLayout = (nodeMap: NodeMap): Record<NodeId, { x: number; y: number
 };
 
 // Convert ReactFlow nodes/edges back to NodeMap
-const convertFlowToNodeMap = (nodes: Node[], edges: Edge[], metadata: NodeMap["metadata"]): NodeMap => {
+const convertFlowToNodeMap = (
+  nodes: Node[],
+  edges: Edge[],
+  metadata: NodeMap["metadata"],
+  originalNodeMapId?: string
+): NodeMap => {
   const nodeMapNodes: Record<NodeId, NodeObject> = {};
   const edgeMap = new Map<string, string>();
   
@@ -189,6 +205,11 @@ const convertFlowToNodeMap = (nodes: Node[], edges: Edge[], metadata: NodeMap["m
       "next-node": edgeMap.get(node.id),
       metadata: data.metadata,
     };
+    
+    if (data.branchCondition) {
+      nodeObj["branch-condition"] = data.branchCondition;
+    }
+    
     nodeMapNodes[data.nodeId] = nodeObj;
   });
   
@@ -197,7 +218,7 @@ const convertFlowToNodeMap = (nodes: Node[], edges: Edge[], metadata: NodeMap["m
   const firstNode = nodes.find((n) => !allTargets.has(n.id));
   
   return {
-    "node-map-id": metadata.title?.toLowerCase().replace(/\s+/g, "-") + "-1" || "custom-flow-1",
+    "node-map-id": originalNodeMapId || metadata.title?.toLowerCase().replace(/\s+/g, "-") + "-1" || "custom-flow-1",
     "first-node": firstNode ? firstNode.id : nodes[0]?.id || "node-1",
     nodes: nodeMapNodes,
     metadata,
@@ -208,39 +229,49 @@ export default function EditorPage() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(true);
   const [selectedTemplate, setSelectedTemplate] = useState<string>("");
+  const [components, setComponents] = useState<ComponentRegistry[]>([]);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [isEditing, setIsEditing] = useState(false);
+  const [isMetadataEditing, setIsMetadataEditing] = useState(false);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
+  const [originalNodeMapId, setOriginalNodeMapId] = useState<string>("");
   const [nodeMapMetadata, setNodeMapMetadata] = useState<NodeMap["metadata"]>({
     title: "New Template",
     version: "1.0.0",
     createdAt: new Date().toISOString(),
   });
+  const [saving, setSaving] = useState(false);
 
-  // Fetch templates on mount
+  // Fetch templates and components on mount
   useEffect(() => {
-    const fetchTemplates = async () => {
+    const fetchData = async () => {
       try {
-        const response = await fetch("/api/templates");
-        if (response.ok) {
-          const data = await response.json();
-          setTemplates(data);
-          // Set first template as default if available
-          if (data.length > 0 && !selectedTemplate) {
-            setSelectedTemplate(data[0].id);
+        const [templatesRes, componentsRes] = await Promise.all([
+          fetch("/api/templates"),
+          fetch("/api/components"),
+        ]);
+        
+        if (templatesRes.ok) {
+          const templatesData = await templatesRes.json();
+          setTemplates(templatesData);
+          if (templatesData.length > 0 && !selectedTemplate) {
+            setSelectedTemplate(templatesData[0].id);
           }
-        } else {
-          console.error("Failed to fetch templates");
+        }
+        
+        if (componentsRes.ok) {
+          const componentsData = await componentsRes.json();
+          setComponents(componentsData);
         }
       } catch (error) {
-        console.error("Error fetching templates:", error);
+        console.error("Error fetching data:", error);
       } finally {
         setTemplatesLoading(false);
       }
     };
 
-    fetchTemplates();
+    fetchData();
   }, []);
 
   // Load template
@@ -253,6 +284,7 @@ export default function EditorPage() {
         setNodes(flowNodes);
         setEdges(flowEdges);
         setNodeMapMetadata(template.metadata);
+        setOriginalNodeMapId(template["node-map-id"]);
       } else {
         console.error(`Template not found: ${templateId}`);
       }
@@ -282,9 +314,83 @@ export default function EditorPage() {
     setIsEditing(true);
   }, []);
 
+  // Update node data
+  const updateNodeData = useCallback((updates: Partial<CustomNodeData>) => {
+    if (!selectedNode) return;
+    
+    setNodes((nds) =>
+      nds.map((node) =>
+        node.id === selectedNode.id
+          ? { ...node, data: { ...node.data, ...updates } }
+          : node
+      )
+    );
+    
+    setSelectedNode({ ...selectedNode, data: { ...selectedNode.data, ...updates } });
+  }, [selectedNode, setNodes]);
+
+  // Delete node
+  const deleteNode = useCallback(() => {
+    if (!selectedNode) return;
+    
+    setNodes((nds) => nds.filter((node) => node.id !== selectedNode.id));
+    setEdges((eds) => eds.filter((edge) => edge.source !== selectedNode.id && edge.target !== selectedNode.id));
+    setIsEditing(false);
+    setSelectedNode(null);
+  }, [selectedNode, setNodes, setEdges]);
+
+  // Add new node
+  const addNode = useCallback(() => {
+    const newNodeId = `node-${Date.now()}`;
+    const newNode: Node = {
+      id: newNodeId,
+      type: "customNode",
+      position: { x: Math.random() * 400 + 100, y: Math.random() * 400 + 100 },
+      data: {
+        nodeId: newNodeId,
+        nodeType: "display",
+        component: "text-simple",
+        componentVersion: "1.0.0",
+        props: {},
+        metadata: {},
+      },
+    };
+    
+    setNodes((nds) => [...nds, newNode]);
+    setSelectedNode(newNode);
+    setIsEditing(true);
+  }, [setNodes]);
+
+  // Save template
+  const saveTemplate = useCallback(async () => {
+    if (!selectedTemplate) return;
+    
+    setSaving(true);
+    try {
+      const nodeMap = convertFlowToNodeMap(nodes, edges, nodeMapMetadata, originalNodeMapId);
+      const response = await fetch(`/api/templates/${selectedTemplate}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nodeMap),
+      });
+      
+      if (response.ok) {
+        alert("Template saved successfully!");
+      } else {
+        const error = await response.json();
+        alert(`Failed to save: ${error.error}`);
+      }
+    } catch (error) {
+      console.error("Error saving template:", error);
+      alert("Failed to save template");
+    } finally {
+      setSaving(false);
+    }
+  }, [selectedTemplate, nodes, edges, nodeMapMetadata, originalNodeMapId]);
+
   // Export as JSON
   const exportAsJSON = useCallback(() => {
-    const nodeMap = convertFlowToNodeMap(nodes, edges, nodeMapMetadata);
+    const nodeMap = convertFlowToNodeMap(nodes, edges, nodeMapMetadata, originalNodeMapId);
     const dataStr = JSON.stringify(nodeMap, null, 2);
     const dataBlob = new Blob([dataStr], { type: "application/json" });
     const url = URL.createObjectURL(dataBlob);
@@ -295,7 +401,124 @@ export default function EditorPage() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, [nodes, edges, nodeMapMetadata]);
+  }, [nodes, edges, nodeMapMetadata, originalNodeMapId]);
+
+  // Get components for a node type
+  const getComponentsForNodeType = useCallback((nodeType: NodeType) => {
+    return components.filter((c) => c["node-types"].includes(nodeType));
+  }, [components]);
+
+  // Render props editor based on schema
+  const renderPropsEditor = (props: Record<string, any>, schema: any, onChange: (props: Record<string, any>) => void) => {
+    if (!schema || !schema.properties) {
+      return (
+        <div className="text-sm text-gray-500 italic">
+          No schema available. Edit as JSON below.
+        </div>
+      );
+    }
+
+    const updateProp = (key: string, value: any) => {
+      onChange({ ...props, [key]: value });
+    };
+
+    return (
+      <div className="space-y-3">
+        {Object.entries(schema.properties).map(([key, prop]: [string, any]) => {
+          const isRequired = schema.required?.includes(key);
+          const value = props[key] ?? prop.default ?? "";
+
+          if (prop.type === "string") {
+            return (
+              <div key={key}>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+                <textarea
+                  value={typeof value === "string" ? value : JSON.stringify(value)}
+                  onChange={(e) => updateProp(key, e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm"
+                  rows={3}
+                />
+                {prop.description && (
+                  <p className="text-xs text-gray-500 mt-1">{prop.description}</p>
+                )}
+              </div>
+            );
+          } else if (prop.type === "number" || prop.type === "integer") {
+            return (
+              <div key={key}>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+                <input
+                  type="number"
+                  value={value}
+                  onChange={(e) => updateProp(key, prop.type === "integer" ? parseInt(e.target.value) : parseFloat(e.target.value))}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm"
+                />
+              </div>
+            );
+          } else if (prop.type === "boolean") {
+            return (
+              <div key={key} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={value === true}
+                  onChange={(e) => updateProp(key, e.target.checked)}
+                  className="w-4 h-4"
+                />
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+              </div>
+            );
+          } else if (prop.type === "array") {
+            return (
+              <div key={key}>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+                <textarea
+                  value={JSON.stringify(value, null, 2)}
+                  onChange={(e) => {
+                    try {
+                      updateProp(key, JSON.parse(e.target.value));
+                    } catch {
+                      // Invalid JSON, ignore
+                    }
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm font-mono"
+                  rows={4}
+                />
+              </div>
+            );
+          } else if (prop.type === "object") {
+            return (
+              <div key={key}>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+                <textarea
+                  value={JSON.stringify(value, null, 2)}
+                  onChange={(e) => {
+                    try {
+                      updateProp(key, JSON.parse(e.target.value));
+                    } catch {
+                      // Invalid JSON, ignore
+                    }
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm font-mono"
+                  rows={6}
+                />
+              </div>
+            );
+          }
+          return null;
+        })}
+      </div>
+    );
+  };
 
   // Check if in development mode
   if (process.env.NODE_ENV === "production") {
@@ -312,6 +535,12 @@ export default function EditorPage() {
       </div>
     );
   }
+
+  const selectedComponent = components.find(
+    (c) => c["component-id"] === (selectedNode?.data as CustomNodeData)?.component &&
+           c.version === (selectedNode?.data as CustomNodeData)?.componentVersion
+  );
+  const nodeData = selectedNode?.data as CustomNodeData | undefined;
 
   return (
     <div className="h-screen w-screen bg-gray-50 dark:bg-black">
@@ -340,13 +569,34 @@ export default function EditorPage() {
                 </select>
               )}
             </div>
+            <button
+              onClick={() => setIsMetadataEditing(true)}
+              className="px-3 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+            >
+              Edit Metadata
+            </button>
           </div>
-          <button
-            onClick={exportAsJSON}
-            className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors text-sm font-medium"
-          >
-            Export JSON
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={addNode}
+              className="px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 transition-colors text-sm font-medium"
+            >
+              Add Node
+            </button>
+            <button
+              onClick={saveTemplate}
+              disabled={saving || !selectedTemplate}
+              className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? "Saving..." : "Save"}
+            </button>
+            <button
+              onClick={exportAsJSON}
+              className="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors text-sm font-medium"
+            >
+              Export JSON
+            </button>
+          </div>
         </div>
       </div>
 
@@ -368,9 +618,53 @@ export default function EditorPage() {
         </ReactFlow>
       </div>
 
-      {/* Edit Panel */}
-      {isEditing && selectedNode && (
-        <div className="absolute top-16 right-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4">
+      {/* Metadata Edit Panel */}
+      {isMetadataEditing && (
+        <div className="absolute top-16 left-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              Template Metadata
+            </h2>
+            <button
+              onClick={() => setIsMetadataEditing(false)}
+              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Title
+              </label>
+              <input
+                type="text"
+                value={nodeMapMetadata.title || ""}
+                onChange={(e) => setNodeMapMetadata({ ...nodeMapMetadata, title: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Version
+              </label>
+              <input
+                type="text"
+                value={nodeMapMetadata.version}
+                onChange={(e) => setNodeMapMetadata({ ...nodeMapMetadata, version: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Node Edit Panel */}
+      {isEditing && selectedNode && nodeData && (
+        <div className="absolute top-16 right-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4 max-h-[calc(100vh-80px)] overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Edit Node
@@ -385,14 +679,186 @@ export default function EditorPage() {
             </button>
           </div>
           
-          <div className="space-y-4 max-h-[calc(100vh-200px)] overflow-y-auto">
-            <div className="text-sm text-gray-600 dark:text-gray-400">
-              Node editing coming soon. You can export the JSON and manually edit it.
+          <div className="space-y-4">
+            {/* Node ID */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Node ID
+              </label>
+              <input
+                type="text"
+                value={nodeData.nodeId}
+                onChange={(e) => {
+                  const newId = e.target.value;
+                  // Update node ID in all places
+                  setNodes((nds) =>
+                    nds.map((node) =>
+                      node.id === selectedNode.id
+                        ? { ...node, id: newId, data: { ...node.data, nodeId: newId } }
+                        : node.id === newId
+                        ? { ...node, id: nodeData.nodeId, data: { ...node.data, nodeId: nodeData.nodeId } }
+                        : node
+                    )
+                  );
+                  // Update edges
+                  setEdges((eds) =>
+                    eds.map((edge) => ({
+                      ...edge,
+                      id: edge.id.replace(selectedNode.id, newId),
+                      source: edge.source === selectedNode.id ? newId : edge.source,
+                      target: edge.target === selectedNode.id ? newId : edge.target,
+                    }))
+                  );
+                }}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              />
             </div>
+
+            {/* Node Type */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Node Type
+              </label>
+              <select
+                value={nodeData.nodeType}
+                onChange={(e) => {
+                  const newType = e.target.value as NodeType;
+                  updateNodeData({ nodeType: newType });
+                  // Reset component to first available for this type
+                  const availableComponents = getComponentsForNodeType(newType);
+                  if (availableComponents.length > 0) {
+                    updateNodeData({
+                      component: availableComponents[0]["component-id"],
+                      componentVersion: availableComponents[0].version,
+                    });
+                  }
+                }}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              >
+                <option value="display">Display</option>
+                <option value="input">Input</option>
+                <option value="ai">AI</option>
+                <option value="page">Page</option>
+                <option value="branch">Branch</option>
+              </select>
+            </div>
+
+            {/* Component */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Component
+              </label>
+              <select
+                value={`${nodeData.component}@${nodeData.componentVersion}`}
+                onChange={(e) => {
+                  const [component, version] = e.target.value.split("@");
+                  updateNodeData({ component, componentVersion: version });
+                }}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              >
+                {getComponentsForNodeType(nodeData.nodeType).map((comp) => (
+                  <option key={`${comp["component-id"]}@${comp.version}`} value={`${comp["component-id"]}@${comp.version}`}>
+                    {comp["component-id"]}@{comp.version}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Props Editor */}
+            {selectedComponent && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Properties
+                </label>
+                {renderPropsEditor(
+                  nodeData.props || {},
+                  selectedComponent.propsSchema,
+                  (newProps) => updateNodeData({ props: newProps })
+                )}
+              </div>
+            )}
+
+            {/* Write Data ID */}
+            {(nodeData.nodeType === "input" || nodeData.nodeType === "ai") && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Write Data ID
+                </label>
+                <input
+                  type="text"
+                  value={nodeData.writeDataId || ""}
+                  onChange={(e) => updateNodeData({ writeDataId: e.target.value || undefined })}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                  placeholder="e.g., name, response"
+                />
+              </div>
+            )}
+
+            {/* Branch Condition */}
+            {nodeData.nodeType === "branch" && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Branch Condition (JSON)
+                </label>
+                <textarea
+                  value={JSON.stringify(nodeData.branchCondition || { op: "and", args: [] }, null, 2)}
+                  onChange={(e) => {
+                    try {
+                      const condition = JSON.parse(e.target.value) as BranchCondition;
+                      updateNodeData({ branchCondition: condition });
+                    } catch {
+                      // Invalid JSON, ignore
+                    }
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm"
+                  rows={8}
+                />
+              </div>
+            )}
+
+            {/* Metadata */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Label
+              </label>
+              <input
+                type="text"
+                value={nodeData.metadata?.label || ""}
+                onChange={(e) =>
+                  updateNodeData({
+                    metadata: { ...nodeData.metadata, label: e.target.value || undefined },
+                  })
+                }
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Notes
+              </label>
+              <textarea
+                value={nodeData.metadata?.notes || ""}
+                onChange={(e) =>
+                  updateNodeData({
+                    metadata: { ...nodeData.metadata, notes: e.target.value || undefined },
+                  })
+                }
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                rows={3}
+              />
+            </div>
+
+            {/* Delete Button */}
+            <button
+              onClick={deleteNode}
+              className="w-full px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition-colors text-sm font-medium"
+            >
+              Delete Node
+            </button>
           </div>
         </div>
       )}
     </div>
   );
 }
-
