@@ -116,7 +116,7 @@ export const TextInput: React.FC<TextInputProps> = ({
               {prompt}
             </div>
           </SplitTextAnimation>
-          <div className="font-serif text-3xl leading-relaxed text-foreground p-0 m-0 box-border">
+          <div className="w-full font-serif text-3xl leading-relaxed text-foreground p-0 m-0 box-border">
             {displayValue}
           </div>
         </div>
