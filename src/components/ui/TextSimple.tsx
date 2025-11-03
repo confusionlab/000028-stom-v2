@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { Block } from "./Block";
-import { gsap } from "gsap";
-import { SplitText } from "gsap/SplitText";
+import { SplitTextAnimation } from "./SplitTextAnimation";
 
 export interface TextSimpleProps {
   text: string;
@@ -125,8 +124,6 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
   onContinue,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
-  const hasAnimatedRef = useRef(false);
 
   useEffect(() => {
     if (variant === "active" && onContinue) {
@@ -141,50 +138,19 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
     }
   }, [variant, onContinue]);
 
-  // GSAP SplitText animation
-  useEffect(() => {
-    if (!shouldAnimate || variant !== "active") return;
-    if (hasAnimatedRef.current) return;
-
-    const latestElement = containerRef.current;
-    if (!latestElement) return;
-
-    // Check if already animated
-    if (latestElement.getAttribute('data-animated') === '1') {
-      hasAnimatedRef.current = true;
-      return;
-    }
-
-    hasAnimatedRef.current = true;
-
-    // Animate text content
-    if (textRef.current) {
-      const split = new SplitText(textRef.current, { type: "words" });
-      const words = split.words;
-      gsap.set(words, { opacity: 0, y: 50 });
-      gsap.to(words, {
-        opacity: 1,
-        y: 0,
-        duration: 1.2,
-        stagger: 0.01,
-        ease: "power2.out",
-        onComplete: () => {
-          latestElement.setAttribute('data-animated', '1');
-        },
-      });
-    } else {
-      latestElement.setAttribute('data-animated', '1');
-    }
-
-    gsap.set(latestElement, { opacity: 1 });
-  }, [shouldAnimate, variant]);
 
   const parsedContent = useMemo(() => parseMarkdown(text), [text]);
 
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
       <div ref={containerRef} className="py-10 text-3xl text-foreground">
-        <div ref={textRef}>{parsedContent}</div>
+        <SplitTextAnimation
+          shouldAnimate={shouldAnimate}
+          variant={variant}
+          containerRef={containerRef}
+        >
+          {parsedContent}
+        </SplitTextAnimation>
       </div>
     </Block>
   );

@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Block } from "./Block";
-import { gsap } from "gsap";
-import { SplitText } from "gsap/SplitText";
+import { SplitTextAnimation } from "./SplitTextAnimation";
 
 export interface TextInputProps {
   prompt: string;
@@ -24,44 +23,6 @@ export const TextInput: React.FC<TextInputProps> = ({
 }) => {
   const [value, setValue] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
-  const promptRef = useRef<HTMLDivElement>(null);
-  const hasAnimatedRef = useRef(false);
-
-  // GSAP SplitText animation for prompt
-  useEffect(() => {
-    if (!shouldAnimate || variant !== "active") return;
-    if (hasAnimatedRef.current) return;
-
-    const latestElement = containerRef.current;
-    if (!latestElement) return;
-
-    // Check if already animated
-    if (latestElement.getAttribute('data-animated') === '1') {
-      hasAnimatedRef.current = true;
-      return;
-    }
-
-    hasAnimatedRef.current = true;
-
-    const promptElement = promptRef.current;
-    if (promptElement) {
-      const split = new SplitText(promptElement, { type: "words" });
-      const words = split.words;
-      gsap.set(words, { opacity: 0, y: 50 });
-      gsap.to(words, {
-        opacity: 1,
-        y: 0,
-        duration: 1.2,
-        stagger: 0.01,
-        ease: "power2.out",
-        onComplete: () => {
-          latestElement.setAttribute('data-animated', '1');
-        },
-      });
-    }
-
-    gsap.set(latestElement, { opacity: 1 });
-  }, [shouldAnimate, variant]);
 
   const handleSubmit = () => {
     if (value.trim() && onSubmit) {
@@ -101,9 +62,15 @@ export const TextInput: React.FC<TextInputProps> = ({
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
         <div ref={containerRef} className="space-y-4">
-          <div ref={promptRef} className="prompt-text italic text-3xl text-foreground">
-            {prompt}
-          </div>
+          <SplitTextAnimation
+            shouldAnimate={shouldAnimate}
+            variant={variant}
+            containerRef={containerRef}
+          >
+            <div className="prompt-text italic text-3xl text-foreground">
+              {prompt}
+            </div>
+          </SplitTextAnimation>
           <div className="font-serif text-3xl leading-relaxed text-foreground">
             {displayValue}
           </div>
@@ -116,9 +83,15 @@ export const TextInput: React.FC<TextInputProps> = ({
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
       <div ref={containerRef} className="space-y-4">
-        <div ref={promptRef} className="prompt-text italic text-3xl text-foreground">
-          {prompt}
-        </div>
+        <SplitTextAnimation
+          shouldAnimate={shouldAnimate}
+          variant={variant}
+          containerRef={containerRef}
+        >
+          <div className="prompt-text italic text-3xl text-foreground">
+            {prompt}
+          </div>
+        </SplitTextAnimation>
         <div className="space-y-2" data-1p-ignore>
           <textarea
             value={value}
