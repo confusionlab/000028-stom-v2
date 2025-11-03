@@ -62,14 +62,6 @@
       "props": {
         "text": "You are a minor."
       }
-    },
-    "node-1762144095224": {
-      "node-id": "node-1762144095224",
-      "node-type": "display",
-      "component": "text-simple",
-      "component-version": "1.0.0",
-      "props": {},
-      "metadata": {}
     }
   },
   "metadata": {

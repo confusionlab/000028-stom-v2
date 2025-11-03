@@ -169,14 +169,16 @@ const NodeMapView: React.FC<{ nodeMap: NodeMap | null; latestNodeId?: string }> 
                   <span className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">
                     {node["node-type"]}
                   </span>
+                  <span className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">
+                    {node.component}@{node["component-version"]}
+                  </span>
                 </div>
                 <div className="text-sm text-gray-600 dark:text-gray-400">
-                  <div>Component: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{node.component}@{node["component-version"]}</code></div>
                   {node["write-data-id"] && (
                     <div>Write Data ID: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{node["write-data-id"]}</code></div>
                   )}
                   {node.props && Object.keys(node.props).length > 0 && (
-                    <details className="mt-2">
+                    <details className="mt-2" open>
                       <summary className="cursor-pointer text-sm">Props</summary>
                       <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
                         {JSON.stringify(node.props, null, 2)}
@@ -211,16 +213,16 @@ const BlockHistoryView: React.FC<{ blockHistory: any }> = ({ blockHistory }) => 
               <span className="ml-2 text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">
                 {block.type}
               </span>
+              <span className="ml-2 text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">
+                {block.component}
+              </span>
             </div>
             <span className="text-xs text-gray-500 dark:text-gray-400">
               {new Date(block.timestamp).toLocaleString()}
             </span>
           </div>
-          <div className="text-sm text-gray-900 dark:text-gray-100">
-            Component: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{block.component}</code>
-          </div>
           {block.props && (
-            <details className="mt-2">
+            <details className="mt-2" open>
               <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Props</summary>
               <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
                 {JSON.stringify(block.props, null, 2)}
@@ -339,7 +341,7 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
           {action.action?.type === "branch" ? (
             renderBranchAction(action.action)
           ) : (
-            <details className="mt-2">
+            <details className="mt-2" open>
               <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Action Details</summary>
               <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
                 {JSON.stringify(action.action, null, 2)}
@@ -462,11 +464,11 @@ const ActiveBlockView: React.FC<{
               }`}>
                 {currentActiveBlock.status}
               </span>
+              <span className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">
+                {currentActiveBlock.ui.component}
+              </span>
             </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">
-              Component: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{currentActiveBlock.ui.component}</code>
-            </div>
-            <details className="mt-2">
+            <details className="mt-2" open>
               <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Props</summary>
               <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
                 {JSON.stringify(currentActiveBlock.ui.props, null, 2)}

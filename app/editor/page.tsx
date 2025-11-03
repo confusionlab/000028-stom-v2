@@ -51,7 +51,7 @@ interface CustomNodeData {
 
 // Custom Node Component
 const CustomNode = ({ data }: { data: CustomNodeData }) => {
-  const [showProps, setShowProps] = React.useState(false);
+  const [showProps, setShowProps] = React.useState(true);
   const [componentSchema, setComponentSchema] = React.useState<any>(null);
   const { updateNodeData: updateNodeDataFlow } = useReactFlow();
   const nodeTypeColors = {
@@ -187,10 +187,6 @@ const CustomNode = ({ data }: { data: CustomNodeData }) => {
       
       {/* Content */}
       <div className="p-3">
-        <div className="text-xs font-mono text-gray-600 dark:text-gray-400 mb-2">
-          {data.component}@{data.componentVersion}
-        </div>
-        
         {data.metadata?.label && (
           <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
             {data.metadata.label}
