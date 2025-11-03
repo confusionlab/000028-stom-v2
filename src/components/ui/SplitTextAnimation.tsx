@@ -40,11 +40,11 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
 
     hasAnimatedRef.current = true;
 
-    const split = new SplitText(textElement, { type: "words" });
-    const words = split.words;
+    const split = new SplitText(textElement, { type: "chars" });
+    const chars = split.chars;
     
-    gsap.set(words, { opacity: 0, y: 50 });
-    gsap.to(words, {
+    gsap.set(chars, { opacity: 0, y: 50 });
+    gsap.to(chars, {
       opacity: 1,
       y: 0,
       duration: 1.2,
