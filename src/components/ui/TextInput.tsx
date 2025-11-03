@@ -40,6 +40,22 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
   };
 
+  // Auto-resize textarea based on content
+  const adjustTextareaHeight = () => {
+    if (inputRef.current) {
+      // Reset height to auto to get accurate scrollHeight
+      inputRef.current.style.height = "0px";
+      inputRef.current.style.height = `${inputRef.current.scrollHeight}px`;
+    }
+  };
+
+  // Adjust height when value changes
+  useEffect(() => {
+    if (variant === "active") {
+      adjustTextareaHeight();
+    }
+  }, [value, variant]);
+
   // Animate input field when active
   useEffect(() => {
     if (variant !== "active" || !shouldAnimate || hasAnimatedRef.current) return;
@@ -52,8 +68,18 @@ export const TextInput: React.FC<TextInputProps> = ({
       y: 0,
       duration: 1.2,
       ease: "power2.out",
+      onComplete: () => {
+        adjustTextareaHeight();
+      },
     });
   }, [variant, shouldAnimate]);
+
+  // Set initial height on mount
+  useEffect(() => {
+    if (variant === "active" && inputRef.current) {
+      adjustTextareaHeight();
+    }
+  }, [variant]);
 
   // Snapshot mode: display response value (no input field)
   if (variant === "snapshot") {
@@ -114,11 +140,13 @@ export const TextInput: React.FC<TextInputProps> = ({
           <textarea
             ref={inputRef}
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => {
+              setValue(e.target.value);
+              adjustTextareaHeight();
+            }}
             onKeyDown={handleKeyDown}
-            className="w-full font-serif text-3xl leading-relaxed resize-none focus:outline-none text-foreground bg-transparent border-none"
+            className="w-full font-serif text-3xl leading-relaxed resize-none focus:outline-none text-foreground bg-transparent border-none overflow-hidden"
             placeholder="Write your response here..."
-            rows={4}
             autoFocus
             autoComplete="off"
             data-1p-ignore
