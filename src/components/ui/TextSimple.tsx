@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Block } from "./Block";
 
 export interface TextSimpleProps {
   text: string;
+  textColor?: 'white' | 'black';
   variant?: "active" | "snapshot";
   shouldAnimate?: boolean;
   nodeInstanceId: string;
@@ -12,8 +13,112 @@ export interface TextSimpleProps {
   onContinue?: () => void;
 }
 
+// Simple markdown parser for basic formatting
+function parseMarkdown(content: string): React.ReactNode {
+  if (!content) return null;
+
+  // Split by lines to handle line breaks
+  const lines = content.split('\n');
+  const elements: React.ReactNode[] = [];
+
+  lines.forEach((line, lineIndex) => {
+    if (line.trim() === '') {
+      elements.push(<br key={`br-${lineIndex}`} />);
+      return;
+    }
+
+    // Handle bullet points (• prefix)
+    if (line.trim().startsWith('• ')) {
+      const bulletContent = line.trim().substring(2);
+      elements.push(
+        <div key={`bullet-${lineIndex}`} className="mb-1">
+          <span className="mr-2">•</span>
+          {parseInlineMarkdown(bulletContent)}
+        </div>
+      );
+      return;
+    }
+
+    // Handle bold text ( **text** )
+    const parsedLine = parseInlineMarkdown(line);
+    elements.push(
+      <div key={`line-${lineIndex}`} className="mb-2">
+        {parsedLine}
+      </div>
+    );
+  });
+
+  return <>{elements}</>;
+}
+
+function parseInlineMarkdown(text: string): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  let currentIndex = 0;
+
+  // Match **bold** and *italic* patterns
+  const patterns = [
+    { regex: /\*\*(.+?)\*\*/g, tag: 'bold' },
+    { regex: /\*(.+?)\*/g, tag: 'italic' },
+  ];
+
+  const matches: Array<{ start: number; end: number; content: string; tag: string }> = [];
+
+  patterns.forEach(({ regex, tag }) => {
+    let match;
+    regex.lastIndex = 0; // Reset regex
+    while ((match = regex.exec(text)) !== null) {
+      matches.push({
+        start: match.index,
+        end: match.index + match[0].length,
+        content: match[1],
+        tag,
+      });
+    }
+  });
+
+  // Sort matches by start position
+  matches.sort((a, b) => a.start - b.start);
+
+  // Remove overlapping matches (keep bold over italic)
+  const filteredMatches = matches.filter((match, index) => {
+    if (index === 0) return true;
+    const prevMatch = matches[index - 1];
+    return match.start >= prevMatch.end;
+  });
+
+  // Build React elements
+  filteredMatches.forEach((match) => {
+    // Add text before match
+    if (match.start > currentIndex) {
+      parts.push(text.substring(currentIndex, match.start));
+    }
+
+    // Add matched content
+    if (match.tag === 'bold') {
+      parts.push(<strong key={`bold-${match.start}`}>{match.content}</strong>);
+    } else if (match.tag === 'italic') {
+      parts.push(<em key={`italic-${match.start}`}>{match.content}</em>);
+    }
+
+    currentIndex = match.end;
+  });
+
+  // Add remaining text
+  if (currentIndex < text.length) {
+    parts.push(text.substring(currentIndex));
+  }
+
+  // If no matches, return original text
+  if (parts.length === 0) {
+    return text;
+  }
+
+  return <>{parts}</>;
+}
+
 export const TextSimple: React.FC<TextSimpleProps> = ({
   text,
+  textColor = 'black',
   variant = "active",
   shouldAnimate = false,
   indexInTimeline,
@@ -32,11 +137,17 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
     }
   }, [variant, onContinue]);
 
+  const textColorStyle = textColor === 'white' 
+    ? { color: '#ffffff', transition: 'color 0.3s ease' } 
+    : { color: '#1f2937', transition: 'color 0.3s ease' };
+
+  const parsedContent = useMemo(() => parseMarkdown(text), [text]);
+
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
-      <p className="text-lg text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
-        {text}
-      </p>
+      <div className="py-10 text-3xl" style={textColorStyle}>
+        {parsedContent}
+      </div>
     </Block>
   );
 };

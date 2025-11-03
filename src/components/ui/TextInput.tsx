@@ -65,7 +65,7 @@ export const TextInput: React.FC<TextInputProps> = ({
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
         <div className="space-y-4">
-          <div className="prompt-text italic" style={{ color: promptColorValue, transition: 'color 0.3s ease' }}>
+          <div className="prompt-text italic text-3xl" style={{ color: promptColorValue, transition: 'color 0.3s ease' }}>
             {prompt}
           </div>
           <div className="font-serif text-3xl leading-relaxed" style={{ color: textColorValue, transition: 'color 0.3s ease' }}>
@@ -80,7 +80,7 @@ export const TextInput: React.FC<TextInputProps> = ({
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
       <div className="space-y-4">
-        <div className="prompt-text italic" style={{ color: promptColorValue, transition: 'color 0.3s ease' }}>
+        <div className="prompt-text italic text-3xl" style={{ color: promptColorValue, transition: 'color 0.3s ease' }}>
           {prompt}
         </div>
         <div className="space-y-2" data-1p-ignore>
