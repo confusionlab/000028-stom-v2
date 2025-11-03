@@ -361,23 +361,6 @@ export default function EditorPage() {
     setIsEditing(false);
   }, []);
 
-  // Keyboard shortcut for deleting edges/nodes
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.key === "Delete" || event.key === "Backspace") && !event.target) {
-        if (selectedEdge) {
-          setEdges((eds) => eds.filter((edge) => edge.id !== selectedEdge.id));
-          setSelectedEdge(null);
-        } else if (selectedNode) {
-          deleteNode();
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedEdge, selectedNode, setEdges, deleteNode]);
-
   // Update node data
   const updateNodeData = useCallback((updates: Partial<CustomNodeData>) => {
     if (!selectedNode) return;
@@ -402,6 +385,23 @@ export default function EditorPage() {
     setIsEditing(false);
     setSelectedNode(null);
   }, [selectedNode, setNodes, setEdges]);
+
+  // Keyboard shortcut for deleting edges/nodes
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.key === "Delete" || event.key === "Backspace") && !event.target) {
+        if (selectedEdge) {
+          setEdges((eds) => eds.filter((edge) => edge.id !== selectedEdge.id));
+          setSelectedEdge(null);
+        } else if (selectedNode) {
+          deleteNode();
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedEdge, selectedNode, setEdges, deleteNode]);
 
   // Add new node
   const addNode = useCallback(() => {
@@ -783,7 +783,7 @@ export default function EditorPage() {
             nodeTypes={nodeTypes}
             fitView
             deleteKeyCode={["Delete", "Backspace"]}
-            multiSelectKeyCode={["Meta", "Control"]}
+            multiSelectionKeyCode={["Meta", "Control"]}
           >
             <Background />
             <Controls />
