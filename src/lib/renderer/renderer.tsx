@@ -163,14 +163,19 @@ export const Renderer: React.FC<RendererProps> = ({
         if (!activeBlockRef.current) return;
         
         const container = document.getElementById("renderer-container");
-        if (container && activeBlockRef.current) {
+        const activeEl = activeBlockRef.current;
+        if (container && activeEl) {
+          const containerRect = container.getBoundingClientRect();
+          const activeRect = activeEl.getBoundingClientRect();
+          const elementTopWithinContainer = activeRect.top - containerRect.top + container.scrollTop;
+          const centeredScrollTop =
+            elementTopWithinContainer - (container.clientHeight / 2) + (activeEl.clientHeight / 2);
+          const maxScrollTop = container.scrollHeight - container.clientHeight;
+          const clampedScrollTop = Math.max(0, Math.min(centeredScrollTop, maxScrollTop));
           gsap.to(container, {
-            scrollTo: {
-              y: activeBlockRef.current,
-              offsetY: 0
-            },
+            scrollTo: { y: clampedScrollTop },
             duration: 1,
-            ease: "power2.inOut"
+            ease: "power2.inOut",
           });
         }
       });
