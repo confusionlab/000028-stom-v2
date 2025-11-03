@@ -6,6 +6,7 @@ import { Block } from "./Block";
 export interface TextInputProps {
   prompt: string;
   response?: string;
+  textColor?: 'white' | 'black';
   variant?: "active" | "snapshot";
   shouldAnimate?: boolean;
   nodeInstanceId: string;
@@ -16,6 +17,7 @@ export interface TextInputProps {
 export const TextInput: React.FC<TextInputProps> = ({
   prompt,
   response,
+  textColor = 'black',
   variant = "active",
   shouldAnimate = false,
   onSubmit,
@@ -35,25 +37,41 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
   };
 
+  const textColorValue = textColor === 'white' ? '#ffffff' : '#1f2937';
+  const promptColorValue = textColor === 'white' ? 'rgba(255, 255, 255, 0.75)' : 'rgba(75, 85, 99, 0.8)';
+
   // Snapshot mode: display response value (no input field)
   if (variant === "snapshot") {
     // Handle response - it should be a string after interpolation resolution
     // But add safety check in case it's still an object
-    let displayValue = "";
+    let displayValue: React.ReactNode = null;
+    
     if (typeof response === "string") {
       displayValue = response;
     } else if (response && typeof response === "object") {
       // Fallback: if response is an object, try to extract string value
       const responseObj = response as { value?: string; response?: string; [key: string]: any };
-      displayValue = responseObj.value || responseObj.response || JSON.stringify(response);
+      const extractedValue = responseObj.value || responseObj.response;
+      
+      if (extractedValue !== undefined) {
+        displayValue = typeof extractedValue === "string" ? extractedValue : JSON.stringify(extractedValue);
+      }
+    }
+    
+    if (!displayValue) {
+      return null;
     }
     
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
-        <p className="text-gray-600 dark:text-gray-400 mb-2">{prompt}</p>
-        <p className="text-lg text-gray-800 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-lg">
-          {displayValue}
-        </p>
+        <div className="space-y-4">
+          <div className="prompt-text italic" style={{ color: promptColorValue, transition: 'color 0.3s ease' }}>
+            {prompt}
+          </div>
+          <div className="font-serif text-3xl leading-relaxed" style={{ color: textColorValue, transition: 'color 0.3s ease' }}>
+            {displayValue}
+          </div>
+        </div>
       </Block>
     );
   }
@@ -61,28 +79,31 @@ export const TextInput: React.FC<TextInputProps> = ({
   // Active mode: show input field (response prop should be empty string, not displayed)
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
-      <p className="text-gray-600 dark:text-gray-400 mb-2">{prompt}</p>
-      <div data-1p-ignore>
-        <textarea
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          className="w-full px-4 py-3 text-lg text-gray-800 dark:text-gray-200 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-          placeholder="Type your response..."
-          rows={4}
-          autoFocus
-          autoComplete="off"
-          data-1p-ignore
-          data-lpignore="true"
-        />
+      <div className="space-y-4">
+        <div className="prompt-text italic" style={{ color: promptColorValue, transition: 'color 0.3s ease' }}>
+          {prompt}
+        </div>
+        <div className="space-y-2" data-1p-ignore>
+          <textarea
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="w-full font-serif text-3xl leading-relaxed resize-none focus:outline-none"
+            style={{
+              color: textColorValue,
+              backgroundColor: 'transparent',
+              border: 'none',
+              transition: 'color 0.3s ease'
+            }}
+            placeholder="Write your response here..."
+            rows={4}
+            autoFocus
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+          />
+        </div>
       </div>
-      <button
-        onClick={handleSubmit}
-        disabled={!value.trim()}
-        className="mt-3 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-      >
-        Continue
-      </button>
     </Block>
   );
 };
