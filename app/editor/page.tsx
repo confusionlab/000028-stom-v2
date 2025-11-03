@@ -64,7 +64,7 @@ const CustomNode = ({ data }: { data: CustomNodeData }) => {
       {/* Header */}
       <div className={`${nodeTypeColors[data.nodeType]} text-white px-4 py-2 rounded-t-lg`}>
         <div className="flex items-center justify-between">
-          <span className="font-semibold text-sm uppercase">{data.nodeType}</span>
+          <span className="font-semibold text-sm uppercase">{data.component}</span>
           <span className="text-xs bg-white/20 px-2 py-0.5 rounded">{data.nodeId}</span>
         </div>
       </div>
