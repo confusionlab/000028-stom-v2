@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { gsap } from "gsap";
 import { Block } from "./Block";
 import { SplitTextAnimation } from "./SplitTextAnimation";
 
@@ -23,6 +24,8 @@ export const TextInput: React.FC<TextInputProps> = ({
 }) => {
   const [value, setValue] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const hasAnimatedRef = useRef(false);
 
   const handleSubmit = () => {
     if (value.trim() && onSubmit) {
@@ -36,6 +39,21 @@ export const TextInput: React.FC<TextInputProps> = ({
       handleSubmit();
     }
   };
+
+  // Animate input field when active
+  useEffect(() => {
+    if (variant !== "active" || !shouldAnimate || hasAnimatedRef.current) return;
+    if (!inputRef.current) return;
+
+    hasAnimatedRef.current = true;
+    gsap.set(inputRef.current, { opacity: 0, y: 50 });
+    gsap.to(inputRef.current, {
+      opacity: 1,
+      y: 0,
+      duration: 1.2,
+      ease: "power2.out",
+    });
+  }, [variant, shouldAnimate]);
 
   // Snapshot mode: display response value (no input field)
   if (variant === "snapshot") {
@@ -94,6 +112,7 @@ export const TextInput: React.FC<TextInputProps> = ({
         </SplitTextAnimation>
         <div className="space-y-2" data-1p-ignore>
           <textarea
+            ref={inputRef}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={handleKeyDown}
