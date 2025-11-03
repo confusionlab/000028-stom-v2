@@ -1065,7 +1065,7 @@ export default function EditorPage() {
               selected: node.id === selectedNode?.id,
               style: {
                 ...node.style,
-                border: firstNodeId === node.id ? "3px solid #3b82f6" : undefined,
+                border: node.id === selectedNode?.id ? "3px solid #3b82f6" : undefined,
               },
             }))}
             edges={edges.map((edge) => ({
