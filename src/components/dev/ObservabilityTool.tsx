@@ -241,6 +241,61 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
     error: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200",
   };
 
+  const formatBranchCondition = (condition: any): string => {
+    if (condition.op) {
+      // Logical operation
+      const args = condition.args?.map((arg: any) => formatBranchCondition(arg)).join(` ${condition.op.toUpperCase()} `);
+      return `(${args})`;
+    }
+    
+    // Comparison
+    if (condition.left !== undefined && condition.cmp && condition.right !== undefined) {
+      return `${JSON.stringify(condition.left)} ${condition.cmp} ${JSON.stringify(condition.right)}`;
+    }
+    
+    return JSON.stringify(condition);
+  };
+
+  const renderBranchAction = (action: any) => {
+    const { condition, evaluated, "next-node-id": nextNodeId } = action;
+    
+    return (
+      <div className="space-y-3 mt-2">
+        {/* Original Condition */}
+        <div>
+          <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Original Condition</div>
+          <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm font-mono">
+            {formatBranchCondition(condition)}
+          </div>
+        </div>
+        
+        {/* Evaluated Condition */}
+        {evaluated && (
+          <div>
+            <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+              Evaluated Result: <span className={`font-bold ${evaluated.result ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                {evaluated.result ? "TRUE" : "FALSE"}
+              </span>
+            </div>
+            <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm font-mono">
+              {formatBranchCondition(evaluated.evaluated)}
+            </div>
+          </div>
+        )}
+        
+        {/* Next Node */}
+        {nextNodeId && (
+          <div>
+            <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Next Node</div>
+            <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded">
+              <code className="text-sm font-bold text-blue-600 dark:text-blue-400">{nextNodeId}</code>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-2">
       {actionHistory.history.map((action: any, index: number) => (
@@ -276,12 +331,18 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
               Error: {action.error}
             </div>
           )}
-          <details className="mt-2">
-            <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Action Details</summary>
-            <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
-              {JSON.stringify(action.action, null, 2)}
-            </pre>
-          </details>
+          
+          {/* Special rendering for branch actions */}
+          {action.action?.type === "branch" ? (
+            renderBranchAction(action.action)
+          ) : (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Action Details</summary>
+              <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
+                {JSON.stringify(action.action, null, 2)}
+              </pre>
+            </details>
+          )}
         </div>
       ))}
     </div>
