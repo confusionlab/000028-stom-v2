@@ -19,10 +19,12 @@ import {
 import "reactflow/dist/style.css";
 import type { NodeMap, NodeObject, NodeId, NodeType } from "@/lib/types";
 
-// Import templates
-import simpleFlow from "@/templates/simple-flow.json";
-import journalFlow from "@/templates/journal-flow.json";
-import branchExample from "@/templates/branch-example.json";
+interface Template {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+}
 
 interface CustomNodeData {
   nodeId: NodeId;
@@ -37,12 +39,6 @@ interface CustomNodeData {
     notes?: string;
   };
 }
-
-const TEMPLATES = {
-  "simple-flow": simpleFlow as NodeMap,
-  "journal-flow": journalFlow as NodeMap,
-  "branch-example": branchExample as NodeMap,
-};
 
 // Custom Node Component
 const CustomNode = ({ data }: { data: CustomNodeData }) => {
@@ -209,33 +205,68 @@ const convertFlowToNodeMap = (nodes: Node[], edges: Edge[], metadata: NodeMap["m
 };
 
 export default function EditorPage() {
-  const [selectedTemplate, setSelectedTemplate] = useState<string>("simple-flow");
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+  const [selectedTemplate, setSelectedTemplate] = useState<string>("");
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [nodeMapMetadata, setNodeMapMetadata] = useState<NodeMap["metadata"]>({
-    title: "Simple Flow",
+    title: "New Template",
     version: "1.0.0",
     createdAt: new Date().toISOString(),
   });
 
+  // Fetch templates on mount
+  useEffect(() => {
+    const fetchTemplates = async () => {
+      try {
+        const response = await fetch("/api/templates");
+        if (response.ok) {
+          const data = await response.json();
+          setTemplates(data);
+          // Set first template as default if available
+          if (data.length > 0 && !selectedTemplate) {
+            setSelectedTemplate(data[0].id);
+          }
+        } else {
+          console.error("Failed to fetch templates");
+        }
+      } catch (error) {
+        console.error("Error fetching templates:", error);
+      } finally {
+        setTemplatesLoading(false);
+      }
+    };
+
+    fetchTemplates();
+  }, []);
+
   // Load template
-  const loadTemplate = useCallback((templateName: string) => {
-    const template = TEMPLATES[templateName as keyof typeof TEMPLATES];
-    if (template) {
-      const { nodes: flowNodes, edges: flowEdges } = convertNodeMapToFlow(template);
-      setNodes(flowNodes);
-      setEdges(flowEdges);
-      setNodeMapMetadata(template.metadata);
-      setSelectedTemplate(templateName);
+  const loadTemplate = useCallback(async (templateId: string) => {
+    try {
+      const response = await fetch(`/api/templates/${templateId}`);
+      if (response.ok) {
+        const template = (await response.json()) as NodeMap;
+        const { nodes: flowNodes, edges: flowEdges } = convertNodeMapToFlow(template);
+        setNodes(flowNodes);
+        setEdges(flowEdges);
+        setNodeMapMetadata(template.metadata);
+      } else {
+        console.error(`Template not found: ${templateId}`);
+      }
+    } catch (error) {
+      console.error("Error loading template:", error);
     }
   }, [setNodes, setEdges]);
 
-  // Load template on mount
+  // Load template when selectedTemplate changes
   useEffect(() => {
-    loadTemplate(selectedTemplate);
-  }, [loadTemplate, selectedTemplate]);
+    if (selectedTemplate) {
+      loadTemplate(selectedTemplate);
+    }
+  }, [selectedTemplate, loadTemplate]);
 
   // Handle edge connections
   const onConnect = useCallback(
@@ -293,15 +324,21 @@ export default function EditorPage() {
             </h1>
             <div className="flex items-center gap-2">
               <label className="text-sm text-gray-600 dark:text-gray-400">Template:</label>
-              <select
-                value={selectedTemplate}
-                onChange={(e) => loadTemplate(e.target.value)}
-                className="px-3 py-1 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm"
-              >
-                <option value="simple-flow">Simple Flow</option>
-                <option value="journal-flow">Journal Flow</option>
-                <option value="branch-example">Branch Example</option>
-              </select>
+              {templatesLoading ? (
+                <div className="px-3 py-1 text-sm text-gray-500">Loading...</div>
+              ) : (
+                <select
+                  value={selectedTemplate}
+                  onChange={(e) => setSelectedTemplate(e.target.value)}
+                  className="px-3 py-1 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm"
+                >
+                  {templates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.icon} {template.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
           <button
