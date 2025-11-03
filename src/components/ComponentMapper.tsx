@@ -61,7 +61,7 @@ export const ComponentMapper: React.FC<ComponentProps> = (componentProps) => {
       <div
         style={{
           opacity,
-          transition: opacityTransition ? "opacity 0.3s ease-in-out" : "none",
+          transition: opacityTransition ? "opacity 0.8s ease-in-out" : "none",
         }}
       >
         {component}

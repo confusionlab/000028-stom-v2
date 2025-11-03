@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { ComponentMapper } from "@/components/ComponentMapper";
 import type { BlockHistoryEntry, ActiveBlock, NodeInstanceId } from "../types";
 import { gsap } from "gsap";
@@ -41,6 +41,10 @@ export const Renderer: React.FC<RendererProps> = ({
   // Track which blocks just transitioned from active to snapshot
   const newlyTransitionedBlocksRef = useRef<Set<NodeInstanceId>>(new Set());
   const previousActiveBlockIdRef = useRef<NodeInstanceId | null>(null);
+  // Store refs to block elements for GSAP animations
+  const blockElementRefs = useRef<Map<NodeInstanceId, HTMLDivElement>>(new Map());
+  // Store GSAP animation instances for cleanup
+  const gsapAnimationsRef = useRef<Map<NodeInstanceId, gsap.core.Tween>>(new Map());
 
   // Combine block history and active block into timeline
   const timeline = useMemo(() => {
@@ -56,7 +60,7 @@ export const Renderer: React.FC<RendererProps> = ({
 
     // Build a set of nodeInstanceIds that exist in history
     const historyNodeInstanceIds = new Set(
-      historyEntries.map((entry) => entry.nodeInstanceId)
+      historyEntries.map((entry: any) => entry["node-instance-id"] || entry.nodeInstanceId)
     );
 
     // Add all history entries as snapshots
@@ -183,71 +187,146 @@ export const Renderer: React.FC<RendererProps> = ({
   const [blockOpacities, setBlockOpacities] = useState<Map<NodeInstanceId, number>>(new Map());
   
   // Calculate scroll-based opacity multiplier for history blocks
-  const [scrollBasedOpacityMultiplier, setScrollBasedOpacityMultiplier] = useState(0.4);
+  const [scrollBasedOpacityMultiplier, setScrollBasedOpacityMultiplier] = useState(0.3);
   
-  useEffect(() => {
+  // Track transitions and animate with GSAP
+  useLayoutEffect(() => {
     const currentActiveBlockId = activeBlock?.["node-instance-id"] || null;
     const previousActiveBlockId = previousActiveBlockIdRef.current;
 
-    // If previous active block is now in history (snapshot), mark it as newly transitioned
+    // If previous active block is now in history (snapshot), animate it
     if (previousActiveBlockId && currentActiveBlockId !== previousActiveBlockId) {
       const isNowSnapshot = timeline.some(
         (entry) => entry.nodeInstanceId === previousActiveBlockId && entry.variant === "snapshot"
       );
       if (isNowSnapshot) {
         newlyTransitionedBlocksRef.current.add(previousActiveBlockId);
-        // Start at 100% opacity, will transition to target opacity
-        setBlockOpacities((prev) => {
-          const newMap = new Map(prev);
-          newMap.set(previousActiveBlockId, 1.0);
-          return newMap;
-        });
-        // Clear the flag after transition completes
-        setTimeout(() => {
-          newlyTransitionedBlocksRef.current.delete(previousActiveBlockId);
-        }, 300); // Match transition duration
+        const blockElement = blockElementRefs.current.get(previousActiveBlockId);
+        
+        if (blockElement) {
+          // Kill any existing animation for this block
+          const existingAnimation = gsapAnimationsRef.current.get(previousActiveBlockId);
+          if (existingAnimation) {
+            existingAnimation.kill();
+          }
+          
+          // Set initial opacity to 100%
+          gsap.set(blockElement, { opacity: 1.0 });
+          
+          // Animate to 30% opacity over 0.8 seconds
+          const animation = gsap.to(blockElement, {
+            opacity: 0.3,
+            duration: 0.8,
+            ease: "power2.out",
+            onComplete: () => {
+              // Update state to match final opacity
+              setBlockOpacities((prev) => {
+                const newMap = new Map(prev);
+                newMap.set(previousActiveBlockId, 0.3);
+                return newMap;
+              });
+              // Clear the flag after transition completes
+              newlyTransitionedBlocksRef.current.delete(previousActiveBlockId);
+              gsapAnimationsRef.current.delete(previousActiveBlockId);
+            }
+          });
+          
+          gsapAnimationsRef.current.set(previousActiveBlockId, animation);
+        } else {
+          // If element not found yet, set opacity in state and wait for element
+          setBlockOpacities((prev) => {
+            const newMap = new Map(prev);
+            newMap.set(previousActiveBlockId, 1.0);
+            return newMap;
+          });
+        }
       }
     }
 
     previousActiveBlockIdRef.current = currentActiveBlockId;
   }, [activeBlock, timeline]);
 
-  // Update opacity for newly transitioned blocks to 40% (after a brief delay)
-  // Per requirement: blocks should transition from 100% to 40% when becoming snapshots
+  // Handle blocks that were marked as newly transitioned but element wasn't ready
   useEffect(() => {
-    if (newlyTransitionedBlocksRef.current.size > 0) {
-      // Always transition to 40% when first becoming a snapshot
-      const targetOpacity = 0.4;
-      // Use setTimeout to ensure the block is rendered at 100% first, then transition
-      const timeoutId = setTimeout(() => {
-        setBlockOpacities((prev) => {
-          const newMap = new Map(prev);
-          newlyTransitionedBlocksRef.current.forEach((nodeInstanceId) => {
-            newMap.set(nodeInstanceId, targetOpacity);
-          });
-          return newMap;
-        });
-      }, 50); // Small delay to ensure 100% is rendered first
+    newlyTransitionedBlocksRef.current.forEach((nodeInstanceId) => {
+      const blockElement = blockElementRefs.current.get(nodeInstanceId);
+      const currentOpacity = blockOpacities.get(nodeInstanceId);
       
-      return () => clearTimeout(timeoutId);
-    }
-  }, [activeBlock, timeline]); // Run when activeBlock or timeline changes (when transitions occur)
+      // If element exists and opacity is 1.0 (still transitioning), start GSAP animation
+      if (blockElement && currentOpacity === 1.0) {
+        // Kill any existing animation
+        const existingAnimation = gsapAnimationsRef.current.get(nodeInstanceId);
+        if (existingAnimation) {
+          existingAnimation.kill();
+        }
+        
+        // Animate to 30% opacity
+        const animation = gsap.to(blockElement, {
+          opacity: 0.3,
+          duration: 0.8,
+          ease: "power2.out",
+          onComplete: () => {
+            setBlockOpacities((prev) => {
+              const newMap = new Map(prev);
+              newMap.set(nodeInstanceId, 0.3);
+              return newMap;
+            });
+            newlyTransitionedBlocksRef.current.delete(nodeInstanceId);
+            gsapAnimationsRef.current.delete(nodeInstanceId);
+          }
+        });
+        
+        gsapAnimationsRef.current.set(nodeInstanceId, animation);
+      }
+    });
+  }, [blockOpacities, timeline]);
 
   // Update all blocks' opacity when scroll-based multiplier changes (except newly transitioned ones)
   useEffect(() => {
-    const targetOpacity = scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.4;
-    setBlockOpacities((prev) => {
-      const newMap = new Map(prev);
-      // Update all blocks except newly transitioned ones (they will be updated by the effect above)
-      timeline
-        .filter((entry) => entry.variant === "snapshot")
-        .forEach((entry) => {
-          if (!newlyTransitionedBlocksRef.current.has(entry.nodeInstanceId)) {
-            newMap.set(entry.nodeInstanceId, targetOpacity);
+    const targetOpacity = scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.3;
+    
+    timeline
+      .filter((entry) => entry.variant === "snapshot")
+      .forEach((entry) => {
+        // Skip newly transitioned blocks
+        if (newlyTransitionedBlocksRef.current.has(entry.nodeInstanceId)) {
+          return;
+        }
+        
+        const blockElement = blockElementRefs.current.get(entry.nodeInstanceId);
+        
+        if (blockElement) {
+          // Kill any existing animation
+          const existingAnimation = gsapAnimationsRef.current.get(entry.nodeInstanceId);
+          if (existingAnimation) {
+            existingAnimation.kill();
           }
-        });
-      return newMap;
-    });
+          
+          // Animate to target opacity
+          const animation = gsap.to(blockElement, {
+            opacity: targetOpacity,
+            duration: 0.3,
+            ease: "power1.inOut",
+            onComplete: () => {
+              setBlockOpacities((prev) => {
+                const newMap = new Map(prev);
+                newMap.set(entry.nodeInstanceId, targetOpacity);
+                return newMap;
+              });
+              gsapAnimationsRef.current.delete(entry.nodeInstanceId);
+            }
+          });
+          
+          gsapAnimationsRef.current.set(entry.nodeInstanceId, animation);
+        } else {
+          // If element not found, update state directly
+          setBlockOpacities((prev) => {
+            const newMap = new Map(prev);
+            newMap.set(entry.nodeInstanceId, targetOpacity);
+            return newMap;
+          });
+        }
+      });
   }, [scrollBasedOpacityMultiplier, timeline]);
   useEffect(() => {
     const updateOpacity = () => {
@@ -269,7 +348,7 @@ export const Renderer: React.FC<RendererProps> = ({
       if (activeBlockTop > viewportMidpoint) {
         setScrollBasedOpacityMultiplier(1.0);
       } else {
-        setScrollBasedOpacityMultiplier(0.4);
+        setScrollBasedOpacityMultiplier(0.3);
       }
     };
 
@@ -286,7 +365,17 @@ export const Renderer: React.FC<RendererProps> = ({
     }
   }, [activeBlock]);
 
-  // Handle continue for active blocks
+  // Cleanup GSAP animations on unmount
+  useEffect(() => {
+    return () => {
+      // Kill all GSAP animations on unmount
+      gsapAnimationsRef.current.forEach((animation) => {
+        animation.kill();
+      });
+      gsapAnimationsRef.current.clear();
+      blockElementRefs.current.clear();
+    };
+  }, []);
   const handleContinue = (
     nodeInstanceId: NodeInstanceId,
     data?: any,
@@ -328,29 +417,37 @@ export const Renderer: React.FC<RendererProps> = ({
         {timeline
           .filter((entry) => entry.variant === "snapshot")
           .map((entry) => {
-            // Calculate opacity for this specific block
-            // If block has a stored opacity (newly transitioned), use that
-            // Otherwise, use scroll-based multiplier (0.4 or 1.0)
-            const storedOpacity = blockOpacities.get(entry.nodeInstanceId);
-            const blockOpacity = storedOpacity !== undefined 
-              ? storedOpacity 
-              : (scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.4);
-            // Always apply transition for smooth opacity changes
-            const shouldTransition = true;
-
             // Props are already fully resolved when stored in BlockHistory by ActiveBlockProcessor
             return (
-              <ComponentMapper
+              <div
                 key={entry.nodeInstanceId}
-                componentKey={entry.componentKey}
-                props={entry.props}
-                variant="snapshot"
-                nodeInstanceId={entry.nodeInstanceId}
-                indexInTimeline={entry.index}
-                shouldAnimate={false}
-                opacity={blockOpacity}
-                opacityTransition={shouldTransition}
-              />
+                ref={(el) => {
+                  if (el) {
+                    blockElementRefs.current.set(entry.nodeInstanceId, el);
+                    // Set initial opacity if block has a stored opacity
+                    const storedOpacity = blockOpacities.get(entry.nodeInstanceId);
+                    if (storedOpacity !== undefined) {
+                      gsap.set(el, { opacity: storedOpacity });
+                    } else {
+                      // Set default opacity based on scroll multiplier
+                      const defaultOpacity = scrollBasedOpacityMultiplier === 1.0 ? 1.0 : 0.3;
+                      gsap.set(el, { opacity: defaultOpacity });
+                    }
+                  } else {
+                    blockElementRefs.current.delete(entry.nodeInstanceId);
+                  }
+                }}
+              >
+                <ComponentMapper
+                  key={entry.nodeInstanceId}
+                  componentKey={entry.componentKey}
+                  props={entry.props}
+                  variant="snapshot"
+                  nodeInstanceId={entry.nodeInstanceId}
+                  indexInTimeline={entry.index}
+                  shouldAnimate={false}
+                />
+              </div>
             );
           })}
 
