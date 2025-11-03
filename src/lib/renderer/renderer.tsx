@@ -214,11 +214,15 @@ export const Renderer: React.FC<RendererProps> = ({
           gsap.set(blockElement, { opacity: 1.0 });
           
           // Animate to 30% opacity over 0.8 seconds
-          const animation = gsap.to(blockElement, {
-            opacity: 0.3,
-            duration: 0.8,
-            ease: "power2.out",
-            onComplete: () => {
+          const animation = gsap.fromTo(
+            blockElement,
+            { opacity: 1.0 },
+            {
+              opacity: 0.3,
+              duration: 0.8,
+              ease: "power2.out",
+              immediateRender: true,
+              onComplete: () => {
               // Update state to match final opacity
               setBlockOpacities((prev) => {
                 const newMap = new Map(prev);
@@ -228,8 +232,9 @@ export const Renderer: React.FC<RendererProps> = ({
               // Clear the flag after transition completes
               newlyTransitionedBlocksRef.current.delete(previousActiveBlockId);
               gsapAnimationsRef.current.delete(previousActiveBlockId);
+              }
             }
-          });
+          );
           
           gsapAnimationsRef.current.set(previousActiveBlockId, animation);
         } else {
@@ -261,11 +266,15 @@ export const Renderer: React.FC<RendererProps> = ({
         }
         
         // Animate to 30% opacity
-        const animation = gsap.to(blockElement, {
-          opacity: 0.3,
-          duration: 0.8,
-          ease: "power2.out",
-          onComplete: () => {
+        const animation = gsap.fromTo(
+          blockElement,
+          { opacity: 1.0 },
+          {
+            opacity: 0.3,
+            duration: 0.8,
+            ease: "power2.out",
+            immediateRender: true,
+            onComplete: () => {
             setBlockOpacities((prev) => {
               const newMap = new Map(prev);
               newMap.set(nodeInstanceId, 0.3);
@@ -273,8 +282,9 @@ export const Renderer: React.FC<RendererProps> = ({
             });
             newlyTransitionedBlocksRef.current.delete(nodeInstanceId);
             gsapAnimationsRef.current.delete(nodeInstanceId);
+            }
           }
-        });
+        );
         
         gsapAnimationsRef.current.set(nodeInstanceId, animation);
       }
@@ -288,7 +298,7 @@ export const Renderer: React.FC<RendererProps> = ({
     timeline
       .filter((entry) => entry.variant === "snapshot")
       .forEach((entry) => {
-        // Skip newly transitioned blocks
+        // Skip newly transitioned blocks - they must complete their time-based animation first
         if (newlyTransitionedBlocksRef.current.has(entry.nodeInstanceId)) {
           return;
         }
@@ -296,7 +306,7 @@ export const Renderer: React.FC<RendererProps> = ({
         const blockElement = blockElementRefs.current.get(entry.nodeInstanceId);
         
         if (blockElement) {
-          // Kill any existing animation
+          // Kill any existing animation (but not transition animations - they're already excluded above)
           const existingAnimation = gsapAnimationsRef.current.get(entry.nodeInstanceId);
           if (existingAnimation) {
             existingAnimation.kill();
