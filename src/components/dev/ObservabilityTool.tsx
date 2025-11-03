@@ -70,7 +70,7 @@ export const ObservabilityTool: React.FC<ObservabilityToolProps> = ({
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-6xl h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+          <h2 className="text-2xl text-gray-900 dark:text-gray-100">
             Observability Tool
           </h2>
           <button
@@ -293,7 +293,7 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
           <div>
             <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Routed To</div>
             <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded">
-              <code className="text-sm font-bold text-blue-600 dark:text-blue-400">{result.routedTo}</code>
+              <code className="text-sm text-blue-600 dark:text-blue-400">{result.routedTo}</code>
             </div>
           </div>
         )}

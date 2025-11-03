@@ -73,7 +73,7 @@ export function SessionsList() {
           <div className="flex justify-between items-start">
             <Link href={`/sessions/${session._id}`} className="flex-1">
               <div>
-                <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+                <h3 className="text-xl text-gray-900 dark:text-gray-100">
                   {session.metadata?.title || session.nodeMapId}
                 </h3>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">

@@ -130,27 +130,25 @@ export default function SessionPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-black">
-      <div className="max-w-3xl mx-auto px-4 py-8">
-        <Renderer
+      <Renderer
+        sessionId={sessionId}
+        blockHistory={blockHistory}
+        activeBlock={activeBlock}
+        onContinue={handleContinue}
+      />
+      
+      {/* Observability Tool (dev only) */}
+      {process.env.NODE_ENV === "development" && (
+        <ObservabilityTool
           sessionId={sessionId}
-          blockHistory={blockHistory}
-          activeBlock={activeBlock}
-          onContinue={handleContinue}
+          nodeMap={nodeMap}
+          activeBlockProcessorState={activeBlockProcessorState}
+          aiQueueState={aiQueueState}
+          pageQueueState={pageQueueState}
+          isOpen={showObservability}
+          onClose={() => setShowObservability(false)}
         />
-        
-        {/* Observability Tool (dev only) */}
-        {process.env.NODE_ENV === "development" && (
-          <ObservabilityTool
-            sessionId={sessionId}
-            nodeMap={nodeMap}
-            activeBlockProcessorState={activeBlockProcessorState}
-            aiQueueState={aiQueueState}
-            pageQueueState={pageQueueState}
-            isOpen={showObservability}
-            onClose={() => setShowObservability(false)}
-          />
-        )}
-      </div>
+      )}
     </div>
   );
 }
