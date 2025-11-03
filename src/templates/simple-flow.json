@@ -11,32 +11,9 @@
         "smallText": "Welcome",
         "heading": "Let's get started!"
       },
-      "next-node": "node-name-input",
+      "next-node": "node-welcome",
       "metadata": {
         "label": "Welcome Screen"
-      }
-    },
-    "node-name-input": {
-      "node-id": "node-name-input",
-      "node-type": "input",
-      "component": "text-input",
-      "component-version": "1.0.0",
-      "props": {
-        "prompt": "What's your name?"
-      },
-      "write-data-id": "name",
-      "next-node": "node-greeting"
-    },
-    "node-greeting": {
-      "node-id": "node-greeting",
-      "node-type": "display",
-      "component": "text-simple",
-      "component-version": "1.0.0",
-      "props": {
-        "text": "Nice to meet you, ${name.last.value}!"
-      },
-      "metadata": {
-        "label": "Greeting"
       }
     }
   },

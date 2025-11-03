@@ -25,19 +25,23 @@ export const TextInput: React.FC<TextInputProps> = ({
   const [value, setValue] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const promptRef = useRef<HTMLDivElement>(null);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const hasAnimatedRef = useRef(false);
 
   // GSAP SplitText animation for prompt
   useEffect(() => {
     if (!shouldAnimate || variant !== "active") return;
-    if (isAnimating) return;
+    if (hasAnimatedRef.current) return;
 
-    setIsAnimating(true);
     const latestElement = containerRef.current;
-    if (!latestElement) {
-      setIsAnimating(false);
+    if (!latestElement) return;
+
+    // Check if already animated
+    if (latestElement.getAttribute('data-animated') === '1') {
+      hasAnimatedRef.current = true;
       return;
     }
+
+    hasAnimatedRef.current = true;
 
     const promptElement = promptRef.current;
     if (promptElement) {
@@ -52,15 +56,12 @@ export const TextInput: React.FC<TextInputProps> = ({
         ease: "power2.out",
         onComplete: () => {
           latestElement.setAttribute('data-animated', '1');
-          setIsAnimating(false);
         },
       });
-    } else {
-      setIsAnimating(false);
     }
 
     gsap.set(latestElement, { opacity: 1 });
-  }, [shouldAnimate, variant, prompt, isAnimating]);
+  }, [shouldAnimate, variant]);
 
   const handleSubmit = () => {
     if (value.trim() && onSubmit) {

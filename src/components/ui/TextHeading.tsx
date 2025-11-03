@@ -26,7 +26,7 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
   const headingRef = useRef<HTMLDivElement>(null);
   const smallTextRef = useRef<HTMLDivElement>(null);
   const [topPadding, setTopPadding] = useState<number | undefined>(undefined);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const hasAnimatedRef = useRef(false);
 
   useEffect(() => {
     if (variant === "active" && onContinue) {
@@ -44,14 +44,18 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
   // GSAP SplitText animation
   useEffect(() => {
     if (!shouldAnimate || variant !== "active") return;
-    if (isAnimating) return;
+    if (hasAnimatedRef.current) return;
 
-    setIsAnimating(true);
     const latestElement = containerRef.current;
-    if (!latestElement) {
-      setIsAnimating(false);
+    if (!latestElement) return;
+
+    // Check if already animated
+    if (latestElement.getAttribute('data-animated') === '1') {
+      hasAnimatedRef.current = true;
       return;
     }
+
+    hasAnimatedRef.current = true;
 
     // Animate small text if present
     if (smallTextRef.current && smallText) {
@@ -80,16 +84,14 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
         ease: "power2.out",
         onComplete: () => {
           latestElement.setAttribute('data-animated', '1');
-          setIsAnimating(false);
         },
       });
     } else {
       latestElement.setAttribute('data-animated', '1');
-      setIsAnimating(false);
     }
 
     gsap.set(latestElement, { opacity: 1 });
-  }, [shouldAnimate, variant, heading, smallText, isAnimating]);
+  }, [shouldAnimate, variant]);
 
   // Calculate dynamic top padding to center content vertically
   useEffect(() => {
@@ -126,7 +128,7 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
     >
       <div 
         ref={containerRef}
-        className="text-center space-y-2 pb-20"
+        className="text-center space-y-4"
       >
         {smallText && (
           <div ref={smallTextRef} className="text-sm uppercase tracking-wider text-foreground">

@@ -126,7 +126,7 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const hasAnimatedRef = useRef(false);
 
   useEffect(() => {
     if (variant === "active" && onContinue) {
@@ -144,14 +144,18 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
   // GSAP SplitText animation
   useEffect(() => {
     if (!shouldAnimate || variant !== "active") return;
-    if (isAnimating) return;
+    if (hasAnimatedRef.current) return;
 
-    setIsAnimating(true);
     const latestElement = containerRef.current;
-    if (!latestElement) {
-      setIsAnimating(false);
+    if (!latestElement) return;
+
+    // Check if already animated
+    if (latestElement.getAttribute('data-animated') === '1') {
+      hasAnimatedRef.current = true;
       return;
     }
+
+    hasAnimatedRef.current = true;
 
     // Animate text content
     if (textRef.current) {
@@ -166,16 +170,14 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
         ease: "power2.out",
         onComplete: () => {
           latestElement.setAttribute('data-animated', '1');
-          setIsAnimating(false);
         },
       });
     } else {
       latestElement.setAttribute('data-animated', '1');
-      setIsAnimating(false);
     }
 
     gsap.set(latestElement, { opacity: 1 });
-  }, [shouldAnimate, variant, text, isAnimating]);
+  }, [shouldAnimate, variant]);
 
   const parsedContent = useMemo(() => parseMarkdown(text), [text]);
 
