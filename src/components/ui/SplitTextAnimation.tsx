@@ -23,10 +23,6 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
   const hasInitializedRef = useRef(false);
 
   useEffect(() => {
-    // Skip heavy SplitText initialization entirely for snapshot variant.
-    // This renders plain text without per-character DOM wrapping or GSAP work.
-    if (variant === "snapshot") return;
-
     // Initialize split once per instance so both active and snapshot share identical DOM
     if (hasInitializedRef.current) return;
 
@@ -40,7 +36,7 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
 
     const split = new SplitText(textElement, { type: "chars" });
     const chars = split.chars;
-    
+
     if (variant === "active" && shouldAnimate) {
     gsap.set(chars, { opacity: 0, y: 50 });
     gsap.to(chars, {
@@ -55,7 +51,7 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
     });
     gsap.set(containerElement, { opacity: 1 });
     } else {
-      // Snapshot (or no animation): ensure final visual state without motion
+      // Snapshot or no animation: ensure final visual state without motion
       gsap.set(chars, { opacity: 1, y: 0 });
     }
   }, [shouldAnimate, variant, containerRef, onComplete]);
