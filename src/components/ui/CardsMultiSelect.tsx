@@ -74,18 +74,18 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
     const selectedOptions = options.filter((opt) => selectedArray.includes(opt.id));
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
-        <p className="text-gray-600 dark:text-gray-400 mb-4">{prompt}</p>
+        <p className="text-foreground mb-4">{prompt}</p>
         <div className="space-y-2">
           {selectedOptions.map((option) => (
             <div
               key={option.id}
-              className="bg-gray-100 dark:bg-gray-800 px-4 py-3 rounded-lg"
+              className="bg-secondary px-4 py-3 rounded-lg"
             >
-              <p className="font-semibold text-gray-900 dark:text-gray-100">
+              <p className="font-semibold text-foreground">
                 {option.label}
               </p>
               {option.description && (
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                <p className="text-sm text-foreground mt-1">
                   {option.description}
                 </p>
               )}
@@ -98,7 +98,7 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
 
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
-      <p className="text-gray-600 dark:text-gray-400 mb-4">{prompt}</p>
+      <p className="text-foreground mb-4">{prompt}</p>
       <div className="flex gap-3 overflow-x-auto pb-4">
         {options.map((option) => {
           const isSelected = localSelected.has(option.id);
@@ -108,21 +108,21 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
               onClick={() => handleToggle(option.id)}
               className={`flex-shrink-0 w-48 px-4 py-4 rounded-lg border-2 transition-all ${
                 isSelected
-                  ? "border-blue-500 bg-blue-50 dark:bg-blue-900"
-                  : "border-gray-300 dark:border-gray-700 hover:border-blue-300"
+                  ? "border-primary bg-accent"
+                  : "border-border hover:border-primary"
               }`}
             >
               <div className="flex items-start gap-2">
                 <div
                   className={`mt-1 w-5 h-5 rounded border-2 flex items-center justify-center ${
                     isSelected
-                      ? "border-blue-500 bg-blue-500"
-                      : "border-gray-400"
+                      ? "border-primary bg-primary"
+                      : "border-border"
                   }`}
                 >
                   {isSelected && (
                     <svg
-                      className="w-3 h-3 text-white"
+                      className="w-3 h-3 text-primary-foreground"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -137,11 +137,11 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
                   )}
                 </div>
                 <div className="flex-1">
-                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                  <p className="font-semibold text-foreground">
                     {option.label}
                   </p>
                   {option.description && (
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    <p className="text-sm text-foreground mt-1">
                       {option.description}
                     </p>
                   )}
@@ -155,11 +155,11 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
         <div className="mt-3 flex items-center gap-3">
           <button
             onClick={handleSubmit}
-            className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+            className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 transition-opacity"
           >
             Continue ({localSelected.size} selected)
           </button>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-foreground">
             Press Cmd+Enter or Ctrl+Enter to submit
           </p>
         </div>

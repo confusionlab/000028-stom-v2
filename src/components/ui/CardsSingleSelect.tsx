@@ -45,13 +45,13 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
     const selectedOption = options.find((opt) => opt.id === selected);
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
-        <p className="text-gray-600 dark:text-gray-400 mb-4">{prompt}</p>
-        <div className="bg-gray-100 dark:bg-gray-800 px-4 py-3 rounded-lg">
-          <p className="font-semibold text-gray-900 dark:text-gray-100">
+        <p className="text-foreground mb-4">{prompt}</p>
+        <div className="bg-secondary px-4 py-3 rounded-lg">
+          <p className="font-semibold text-foreground">
             {selectedOption?.label}
           </p>
           {selectedOption?.description && (
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <p className="text-sm text-foreground mt-1">
               {selectedOption.description}
             </p>
           )}
@@ -62,7 +62,7 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
 
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
-      <p className="text-gray-600 dark:text-gray-400 mb-4">{prompt}</p>
+      <p className="text-foreground mb-4">{prompt}</p>
       <div className="flex gap-3 overflow-x-auto pb-4">
         {options.map((option) => (
           <button
@@ -70,17 +70,17 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
             onClick={() => handleSelect(option.id)}
             className={`flex-shrink-0 w-48 px-4 py-4 rounded-lg border-2 transition-all ${
               localSelected === option.id
-                ? "border-blue-500 bg-blue-50 dark:bg-blue-900"
-                : "border-gray-300 dark:border-gray-700 hover:border-blue-300"
+                ? "border-primary bg-accent"
+                : "border-border hover:border-primary"
             }`}
           >
-            <p className="font-semibold text-gray-900 dark:text-gray-100">
+            <p className="font-semibold text-foreground">
               {option.label}
             </p>
             {option.description && (
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                {option.description}
-              </p>
+            <p className="text-sm text-foreground mt-1">
+              {option.description}
+            </p>
             )}
           </button>
         ))}
@@ -88,7 +88,7 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
       {localSelected && (
         <button
           onClick={handleSubmit}
-          className="mt-3 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+          className="mt-3 px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 transition-opacity"
         >
           Continue
         </button>

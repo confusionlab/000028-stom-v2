@@ -6,7 +6,6 @@ import { Block } from "./Block";
 export interface TextInputProps {
   prompt: string;
   response?: string;
-  textColor?: 'white' | 'black';
   variant?: "active" | "snapshot";
   shouldAnimate?: boolean;
   nodeInstanceId: string;
@@ -17,7 +16,6 @@ export interface TextInputProps {
 export const TextInput: React.FC<TextInputProps> = ({
   prompt,
   response,
-  textColor = 'black',
   variant = "active",
   shouldAnimate = false,
   onSubmit,
@@ -36,9 +34,6 @@ export const TextInput: React.FC<TextInputProps> = ({
       handleSubmit();
     }
   };
-
-  const textColorValue = textColor === 'white' ? '#ffffff' : '#1f2937';
-  const promptColorValue = textColor === 'white' ? 'rgba(255, 255, 255, 0.75)' : 'rgba(75, 85, 99, 0.8)';
 
   // Snapshot mode: display response value (no input field)
   if (variant === "snapshot") {
@@ -65,10 +60,10 @@ export const TextInput: React.FC<TextInputProps> = ({
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
         <div className="space-y-4">
-          <div className="prompt-text italic text-3xl" style={{ color: promptColorValue, transition: 'color 0.3s ease' }}>
+          <div className="prompt-text italic text-3xl text-foreground">
             {prompt}
           </div>
-          <div className="font-serif text-3xl leading-relaxed" style={{ color: textColorValue, transition: 'color 0.3s ease' }}>
+          <div className="font-serif text-3xl leading-relaxed text-foreground">
             {displayValue}
           </div>
         </div>
@@ -80,7 +75,7 @@ export const TextInput: React.FC<TextInputProps> = ({
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
       <div className="space-y-4">
-        <div className="prompt-text italic text-3xl" style={{ color: promptColorValue, transition: 'color 0.3s ease' }}>
+        <div className="prompt-text italic text-3xl text-foreground">
           {prompt}
         </div>
         <div className="space-y-2" data-1p-ignore>
@@ -88,13 +83,7 @@ export const TextInput: React.FC<TextInputProps> = ({
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="w-full font-serif text-3xl leading-relaxed resize-none focus:outline-none"
-            style={{
-              color: textColorValue,
-              backgroundColor: 'transparent',
-              border: 'none',
-              transition: 'color 0.3s ease'
-            }}
+            className="w-full font-serif text-3xl leading-relaxed resize-none focus:outline-none text-foreground bg-transparent border-none"
             placeholder="Write your response here..."
             rows={4}
             autoFocus

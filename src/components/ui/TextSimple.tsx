@@ -5,7 +5,6 @@ import { Block } from "./Block";
 
 export interface TextSimpleProps {
   text: string;
-  textColor?: 'white' | 'black';
   variant?: "active" | "snapshot";
   shouldAnimate?: boolean;
   nodeInstanceId: string;
@@ -118,7 +117,6 @@ function parseInlineMarkdown(text: string): React.ReactNode {
 
 export const TextSimple: React.FC<TextSimpleProps> = ({
   text,
-  textColor = 'black',
   variant = "active",
   shouldAnimate = false,
   indexInTimeline,
@@ -137,15 +135,11 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
     }
   }, [variant, onContinue]);
 
-  const textColorStyle = textColor === 'white' 
-    ? { color: '#ffffff', transition: 'color 0.3s ease' } 
-    : { color: '#1f2937', transition: 'color 0.3s ease' };
-
   const parsedContent = useMemo(() => parseMarkdown(text), [text]);
 
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
-      <div className="py-10 text-3xl" style={textColorStyle}>
+      <div className="py-10 text-3xl text-foreground">
         {parsedContent}
       </div>
     </Block>

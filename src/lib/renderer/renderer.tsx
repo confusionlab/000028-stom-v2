@@ -224,9 +224,9 @@ export const Renderer: React.FC<RendererProps> = ({
       className="flex items-center justify-center"
     >
       <div className="flex gap-2">
-        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" />
-        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0.1s" }} />
-        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0.2s" }} />
+        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
+        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: "0.1s" }} />
+        <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: "0.2s" }} />
       </div>
     </div>
   );
@@ -239,7 +239,7 @@ export const Renderer: React.FC<RendererProps> = ({
   return (
     <div
       id="renderer-container"
-      className="w-full h-screen overflow-y-auto bg-gray-50 dark:bg-black flex flex-col"
+      className="w-full h-screen overflow-y-auto bg-background flex flex-col"
       style={{ 
         padding: 0,
         paddingBottom: hasHistoryBlocks ? '50vh' : 0

@@ -6,7 +6,6 @@ import { Block } from "./Block";
 export interface TextHeadingProps {
   smallText?: string;
   heading: string;
-  textColor?: 'white' | 'black';
   variant?: "active" | "snapshot";
   shouldAnimate?: boolean;
   nodeInstanceId: string;
@@ -17,7 +16,6 @@ export interface TextHeadingProps {
 export const TextHeading: React.FC<TextHeadingProps> = ({
   smallText,
   heading,
-  textColor = 'black',
   variant = "active",
   shouldAnimate = false,
   onContinue,
@@ -73,26 +71,14 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
     >
       <div 
         ref={containerRef}
-        className="text-center space-y-2"
+        className="text-center space-y-2 pb-20"
       >
         {smallText && (
-          <div 
-            className="text-sm uppercase tracking-wider"
-            style={{ 
-              color: textColor === 'white' ? 'rgba(255, 255, 255, 0.75)' : 'rgba(55, 65, 81, 0.9)',
-              transition: 'color 0.3s ease'
-            }}
-          >
+          <div className="text-sm uppercase tracking-wider text-foreground">
             {smallText}
           </div>
         )}
-        <div 
-          className="text-7xl"
-          style={{ 
-            color: textColor === 'white' ? '#ffffff' : '#111827',
-            transition: 'color 0.3s ease'
-          }}
-        >
+        <div className="text-7xl text-foreground">
           {heading}
         </div>
       </div>
