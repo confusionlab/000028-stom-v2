@@ -46,20 +46,21 @@
       "node-type": "branch",
       "component": "branch",
       "component-version": "1.0.0",
-      "branch-condition": {
-        "op": "and",
-        "args": [
-          {
-            "left": { "var": "sentiment.last.selected" },
-            "cmp": "==",
-            "right": { "const": "negative" }
-          }
-        ]
+      "props": {
+        "switch": {
+          "var": "sentiment.last.selected",
+          "cases": [
+            {
+              "value": "negative",
+              "to": "node-try-again"
+            },
+            {
+              "value": "positive",
+              "to": "node-success"
+            }
+          ]
+        }
       },
-      "routes": [
-        { "when": { "result": true }, "to": "node-try-again" },
-        { "when": { "result": false }, "to": "node-success" }
-      ],
       "metadata": {
         "label": "Check if negative"
       }

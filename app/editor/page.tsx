@@ -17,7 +17,7 @@ import {
   MarkerType,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import type { NodeMap, NodeObject, NodeId, NodeType, BranchCondition, BranchArg } from "@/lib/types";
+import type { NodeMap, NodeObject, NodeId, NodeType, BranchSwitch } from "@/lib/types";
 
 interface Template {
   id: string;
@@ -41,7 +41,6 @@ interface CustomNodeData {
   props: Record<string, any>;
   writeDataId?: string;
   nextNode?: NodeId;
-  branchCondition?: BranchCondition;
   metadata?: {
     label?: string;
     notes?: string;
@@ -87,8 +86,8 @@ const CustomNode = ({ data }: { data: CustomNodeData }) => {
           {data.nextNode && (
             <div>Next: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{data.nextNode}</code></div>
           )}
-          {data.branchCondition && (
-            <div>Branch: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">Condition</code></div>
+          {data.nodeType === "branch" && data.props.switch && (
+            <div>Switch: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{data.props.switch.var}</code></div>
           )}
         </div>
       </div>
@@ -132,7 +131,6 @@ const convertNodeMapToFlow = (nodeMap: NodeMap): { nodes: Node[]; edges: Edge[] 
         props: node.props,
         writeDataId: node["write-data-id"],
         nextNode: node["next-node"],
-        branchCondition: node["branch-condition"],
         metadata: node.metadata,
       },
     });
@@ -212,10 +210,6 @@ const convertFlowToNodeMap = (
       "next-node": edgeMap.get(node.id),
       metadata: data.metadata,
     };
-    
-    if (data.branchCondition) {
-      nodeObj["branch-condition"] = data.branchCondition;
-    }
     
     nodeMapNodes[data.nodeId] = nodeObj;
   });
@@ -1073,25 +1067,88 @@ export default function EditorPage() {
               </div>
             )}
 
-            {/* Branch Condition */}
+            {/* Branch Switch */}
             {nodeData.nodeType === "branch" && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Branch Condition (JSON)
-                </label>
-                <textarea
-                  value={JSON.stringify(nodeData.branchCondition || { op: "and", args: [] }, null, 2)}
-                  onChange={(e) => {
-                    try {
-                      const condition = JSON.parse(e.target.value) as BranchCondition;
-                      updateNodeData({ branchCondition: condition });
-                    } catch {
-                      // Invalid JSON, ignore
-                    }
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm"
-                  rows={8}
-                />
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Variable Path
+                  </label>
+                  <input
+                    type="text"
+                    value={nodeData.props.switch?.var || ""}
+                    onChange={(e) => {
+                      updateNodeData({
+                        props: {
+                          ...nodeData.props,
+                          switch: {
+                            ...nodeData.props.switch,
+                            var: e.target.value,
+                            cases: nodeData.props.switch?.cases || [],
+                            default: nodeData.props.switch?.default,
+                          },
+                        },
+                      });
+                    }}
+                    placeholder="e.g., option.last.selected"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm"
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Cases (JSON)
+                  </label>
+                  <textarea
+                    value={JSON.stringify(nodeData.props.switch?.cases || [], null, 2)}
+                    onChange={(e) => {
+                      try {
+                        const cases = JSON.parse(e.target.value);
+                        updateNodeData({
+                          props: {
+                            ...nodeData.props,
+                            switch: {
+                              ...nodeData.props.switch,
+                              var: nodeData.props.switch?.var || "",
+                              cases,
+                              default: nodeData.props.switch?.default,
+                            },
+                          },
+                        });
+                      } catch {
+                        // Invalid JSON, ignore
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm"
+                    rows={6}
+                    placeholder='[{"value": "option1", "to": "node-id"}]'
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Default Node ID (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={nodeData.props.switch?.default || ""}
+                    onChange={(e) => {
+                      updateNodeData({
+                        props: {
+                          ...nodeData.props,
+                          switch: {
+                            ...nodeData.props.switch,
+                            var: nodeData.props.switch?.var || "",
+                            cases: nodeData.props.switch?.cases || [],
+                            default: e.target.value || undefined,
+                          },
+                        },
+                      });
+                    }}
+                    placeholder="node-default"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                  />
+                </div>
               </div>
             )}
 

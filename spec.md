@@ -251,16 +251,6 @@ The following use Convex's built-in capabilities instead of external libraries:
   "props": { "...": "validated by component schema" },
   "write-data-id?": "string",
   "next-node?": "node-id",
-  "branch-condition?": {
-    "op": "and | or",
-    "args": [
-      {
-        "left": { "var": "path" },
-        "cmp": "== | != | > | >= | < | <=",
-        "right": { "const": 18 }
-      }
-    ]
-  },
   "metadata?": { "label?": "string", "notes?": "string" }
 }
 ```
@@ -969,29 +959,26 @@ const pages = await ctx.db
 {
   "type": "branch",
   "timestamp": "iso8601",
-  "condition": {
-    "op": "and | or",
-    "args": [
-      { "left": { "var": "path" }, "cmp": "==|!=|>|>=|<|<=", "right": { "const|var": any } },
-      { "op": "and|or", "args": [ /* nested */ ] }
-    ]
+  "switch": {
+    "var": "string",
+    "cases": [
+      { "value": any, "to": "node-id" }
+    ],
+    "default?": "node-id"
   },
-  "evaluated?": {
-    "result": true | false,
-    "evaluated": {
-      "op?": "and | or",
-      "args?": [ /* recursive evaluated args */ ],
-      "left?": "resolved value",
-      "cmp?": "==|!=|>|>=|<|<=",
-      "right?": "resolved value"
-    }
-  },
-  "next-node-id?": "node-id",
-  "route?": { "when": { /* AST */ }, "to": "node-id" }
+  "result": {
+    "var": "string",
+    "varValue": any,
+    "matchedCase?": {
+      "value": any,
+      "to": "node-id"
+    },
+    "routedTo": "node-id | undefined"
+  }
 }
 ```
 
-The `evaluated` field captures the resolved values used during condition evaluation for debugging and auditing purposes. For comparison conditions, it shows the resolved left/right values and the operator used. For logical operations, it recursively contains the evaluated sub-conditions.
+The `switch` field contains the switch-case configuration from component props (fully resolved with interpolations). The `result` field captures the resolved variable value, which case matched (if any), and which node was routed to for debugging and auditing purposes.
 
 ---
 
@@ -1370,11 +1357,14 @@ AI Queue (handled by AIProcessor)
 
 Branch
 0. Receive node schema of Branch
-1. Extract data-ids from `branch-condition` (variable references like `{ var: "data-id" }`) using `extractDataIds` helper
-2. Check if AI Process Queue has any of those data-ids pending or processing. If so, WAIT (poll) until they are gone from queue
-3. Get data map and evaluate the branch condition directly using data values (no prop interpolation needed for branch conditions)
-4. Use `ActionHistoryStore` to add the fully resolved action with condition evaluation results to action-history
-5. **Call ExecutionEngine:** Update `latest-node-id`, remove `node-instance-id` from `active-instances`, schedule next node (atomic update, then ExecutionEngine invokes NodeFunnel after persistence)
+1. Extract data-id from `props.switch.var` (e.g., "option.last.selected" → "option") to determine base data-id dependency
+2. Check if AI Process Queue has that data-id pending or processing. If so, WAIT (poll) until it's ready
+3. Get data map and resolve interpolations in props (handles switch configuration)
+4. Resolve the switch variable value using interpolation helper (e.g., resolve `props.switch.var` path from data KV)
+5. Find matching case in `props.switch.cases` array by comparing resolved variable value with case values (deep equality)
+6. Route to matching case's `to` node-id, or `props.switch.default` if no match
+7. Use `ActionHistoryStore` to add the fully resolved action with switch evaluation results to action-history
+8. **Call ExecutionEngine:** Update `latest-node-id`, remove `node-instance-id` from `active-instances`, schedule next node (atomic update, then ExecutionEngine invokes NodeFunnel after persistence)
 
 Page (handled by PageProcessor)
 0. Receive node schema of Page.

@@ -20,29 +20,23 @@ export interface NodeObject {
   props: Record<string, any>;
   "write-data-id"?: DataId;
   "next-node"?: NodeId;
-  "branch-condition"?: BranchCondition;
   metadata?: {
     label?: string;
     notes?: string;
   };
 }
 
-// Branch Condition
-export interface BranchCondition {
-  op: "and" | "or";
-  args: BranchArg[];
+// Branch Switch (in props)
+export interface BranchSwitch {
+  var: string; // Variable path to check (e.g., "option.last.selected")
+  cases: BranchCase[];
+  default?: NodeId; // Optional default route
 }
 
-export type BranchArg =
-  | {
-      left: { var: string };
-      cmp: "==" | "!=" | ">" | ">=" | "<" | "<=";
-      right: { const?: any; var?: any };
-    }
-  | {
-      op: "and" | "or";
-      args: BranchArg[];
-    };
+export interface BranchCase {
+  value: any; // Value to match against
+  to: NodeId; // Node ID to route to
+}
 
 // Node Map
 export interface NodeMap {
@@ -137,28 +131,19 @@ export interface PageOp {
   value?: any;
 }
 
-// Branch Evaluation Result - captures resolved values for debugging
-export interface BranchEvaluationResult {
-  result: boolean;
-  evaluated: {
-    op?: "and" | "or";
-    args?: any[];
-    left?: any;
-    cmp?: "==" | "!=" | ">" | ">=" | "<" | "<=";
-    right?: any;
-  };
+// Branch Switch Result - captures resolved values for debugging
+export interface BranchSwitchResult {
+  var: string;
+  varValue: any; // Resolved value of the variable
+  matchedCase?: BranchCase;
+  routedTo: NodeId | undefined;
 }
 
 export interface BranchAction {
   type: "branch";
   timestamp: string;
-  condition: BranchCondition;
-  evaluated?: BranchEvaluationResult;
-  "next-node-id"?: NodeId;
-  route?: {
-    when: BranchCondition;
-    to: NodeId;
-  };
+  switch: BranchSwitch;
+  result: BranchSwitchResult;
 }
 
 // Execution State

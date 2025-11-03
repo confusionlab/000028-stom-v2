@@ -241,59 +241,52 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
     error: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200",
   };
 
-  const formatBranchCondition = (condition: any): string => {
-    // Handle undefined/null conditions
-    if (condition == null) {
-      return "undefined";
-    }
-    
-    if (condition.op) {
-      // Logical operation
-      const args = condition.args?.map((arg: any) => formatBranchCondition(arg)).join(` ${condition.op.toUpperCase()} `);
-      return `(${args})`;
-    }
-    
-    // Comparison
-    if (condition.left !== undefined && condition.cmp && condition.right !== undefined) {
-      return `${JSON.stringify(condition.left)} ${condition.cmp} ${JSON.stringify(condition.right)}`;
-    }
-    
-    return JSON.stringify(condition);
-  };
-
   const renderBranchAction = (action: any) => {
-    const { condition, evaluated, "next-node-id": nextNodeId } = action;
+    const { switch: switchConfig, result } = action;
     
     return (
       <div className="space-y-3 mt-2">
-        {/* Original Condition */}
+        {/* Switch Configuration */}
         <div>
-          <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Original Condition</div>
+          <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Switch Configuration</div>
           <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm font-mono">
-            {formatBranchCondition(condition)}
+            <div><span className="text-gray-500">var:</span> {switchConfig?.var}</div>
+            <div className="mt-1"><span className="text-gray-500">cases:</span> {switchConfig?.cases?.length || 0} case(s)</div>
+            {switchConfig?.default && (
+              <div className="mt-1"><span className="text-gray-500">default:</span> {switchConfig.default}</div>
+            )}
           </div>
         </div>
         
-        {/* Evaluated Condition */}
-        {evaluated && (
+        {/* Switch Result */}
+        {result && (
           <div>
             <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-              Evaluated Result: <span className={`font-bold ${evaluated.result ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-                {evaluated.result ? "TRUE" : "FALSE"}
-              </span>
+              Switch Result
             </div>
-            <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm font-mono">
-              {formatBranchCondition(evaluated.evaluated)}
+            <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm font-mono space-y-1">
+              <div><span className="text-gray-500">Variable:</span> {result.var}</div>
+              <div><span className="text-gray-500">Value:</span> {JSON.stringify(result.varValue)}</div>
+              {result.matchedCase && (
+                <div>
+                  <span className="text-gray-500">Matched Case:</span> {JSON.stringify(result.matchedCase.value)} → <code className="text-blue-600 dark:text-blue-400">{result.matchedCase.to}</code>
+                </div>
+              )}
+              {!result.matchedCase && result.routedTo && (
+                <div>
+                  <span className="text-gray-500">Using Default:</span> <code className="text-blue-600 dark:text-blue-400">{result.routedTo}</code>
+                </div>
+              )}
             </div>
           </div>
         )}
         
-        {/* Next Node */}
-        {nextNodeId && (
+        {/* Routed To */}
+        {result?.routedTo && (
           <div>
-            <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Next Node</div>
+            <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Routed To</div>
             <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded">
-              <code className="text-sm font-bold text-blue-600 dark:text-blue-400">{nextNodeId}</code>
+              <code className="text-sm font-bold text-blue-600 dark:text-blue-400">{result.routedTo}</code>
             </div>
           </div>
         )}

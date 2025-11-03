@@ -1,4 +1,4 @@
-import type { NodeObject, NodeInstanceId } from "../../types";
+import type { NodeObject, NodeInstanceId, BranchSwitch } from "../../types";
 import type { ExecutionEngine } from "../executionEngine";
 import type { BranchProcessor as BranchProcessorInterface } from "../types";
 import { resolveAllInterpolations, resolveInterpolation } from "../../data/interpolationHelper";
@@ -26,15 +26,18 @@ export class BranchProcessor implements BranchProcessorInterface {
 
     console.log("[ PIPELINE ] BranchProcessor processing:", node["node-id"]);
 
-    // Evaluate branch condition
-    const condition = node["branch-condition"];
-    if (!condition) {
-      throw new Error("Branch node missing branch-condition");
+    // Get switch configuration from props
+    const switchConfig: BranchSwitch = node.props.switch;
+    if (!switchConfig || !switchConfig.var || !switchConfig.cases) {
+      throw new Error("Branch node missing switch configuration in props");
     }
 
-    // Extract data dependencies from branch-condition BEFORE resolution
-    const { extractDataIds } = await import("../../data/dataDependencyHelper");
-    const requiredDataIds = extractDataIds(condition);
+    // Extract data dependencies from switch.var BEFORE resolution
+    // The var path like "option.last.selected" references a data-id
+    // Extract base data-id from var path (e.g., "option.last.selected" → "option")
+    const baseMatch = switchConfig.var.match(/^([^\[]+)/);
+    const baseDataId = baseMatch ? baseMatch[1].split('.')[0] : null;
+    const requiredDataIds = baseDataId ? new Set([baseDataId]) : new Set<string>();
     
     // Check if any required data-ids are pending/processing in queues
     // Wait reactively until all dependencies are ready
@@ -68,18 +71,31 @@ export class BranchProcessor implements BranchProcessorInterface {
       console.log("[ PIPELINE ] BranchProcessor dependencies ready");
     }
     
-    // NOW get data map and evaluate condition (all dependencies are ready)
+    // NOW get data map and resolve variable value (all dependencies are ready)
     const dataMap = this.getDataMap();
 
-    // Resolve interpolations in props (if any)
+    // Resolve interpolations in props (if any) - this handles any interpolation in switch cases too
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);
+    const resolvedSwitch: BranchSwitch = resolvedProps.switch;
 
-    const { result, evaluated } = this.evaluateConditionWithDetails(condition, dataMap);
+    // Resolve the variable value
+    const varValue = this.resolveVariableValue(resolvedSwitch.var, dataMap);
+    console.log("[ PIPELINE ] BranchProcessor resolved variable:", resolvedSwitch.var, "=", varValue);
 
-    console.log("[ PIPELINE ] BranchProcessor evaluated condition:", result);
+    // Find matching case
+    const matchedCase = resolvedSwitch.cases.find(case_ => {
+      // Use deep equality for matching (handles objects, arrays, primitives)
+      return this.deepEqual(case_.value, varValue);
+    });
 
-    // Determine next node based on routes
-    const nextNodeId = this.determineNextNode(node, result);
+    const nextNodeId = matchedCase ? matchedCase.to : resolvedSwitch.default;
+
+    console.log("[ PIPELINE ] BranchProcessor switch result:", {
+      var: resolvedSwitch.var,
+      varValue,
+      matchedCase: matchedCase?.value,
+      routedTo: nextNodeId,
+    });
 
     // Log action
     if (this.actionHistory) {
@@ -89,9 +105,13 @@ export class BranchProcessor implements BranchProcessorInterface {
         action: {
           type: "branch",
           timestamp: new Date().toISOString(),
-          condition: condition,
-          evaluated: evaluated,
-          "next-node-id": nextNodeId,
+          switch: resolvedSwitch,
+          result: {
+            var: resolvedSwitch.var,
+            varValue,
+            matchedCase,
+            routedTo: nextNodeId,
+          },
         },
       });
     }
@@ -112,159 +132,61 @@ export class BranchProcessor implements BranchProcessorInterface {
     }
   }
 
-  private evaluateCondition(condition: any, dataMap: Map<string, any>): boolean {
-    if (condition.op) {
-      // Logical operation
-      if (condition.op === "and") {
-        return condition.args.every((arg: any) => this.evaluateCondition(arg, dataMap));
-      } else if (condition.op === "or") {
-        return condition.args.some((arg: any) => this.evaluateCondition(arg, dataMap));
+  private resolveVariableValue(varPath: string, dataMap: Map<string, any>): any {
+    // Extract base data-id from path (before .last, .first, [, or nested property)
+    const baseMatch = varPath.match(/^([^\[]+)/);
+    if (!baseMatch) {
+      return undefined;
+    }
+    
+    const baseDataId = baseMatch[1].split('.')[0]; // Get base data-id before any dots
+    const dataValue = dataMap.get(baseDataId);
+    
+    if (dataValue === undefined) {
+      return undefined;
+    }
+    
+    // Use interpolation helper to resolve paths like "sentiment.last.selected"
+    const interpolation = `\${${varPath}}`;
+    try {
+      const result = resolveInterpolation(interpolation, dataValue);
+      return result.resolvedValue;
+    } catch (error) {
+      // If interpolation fails, return undefined
+      return undefined;
+    }
+  }
+
+  private deepEqual(a: any, b: any): boolean {
+    // Handle primitives and null
+    if (a === b) return true;
+    if (a == null || b == null) return false;
+    if (typeof a !== typeof b) return false;
+
+    // Handle arrays
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) {
+        if (!this.deepEqual(a[i], b[i])) return false;
       }
+      return true;
     }
 
-    // Comparison
-    if (condition.left && condition.cmp && condition.right) {
-      const leftValue = this.resolveValue(condition.left, dataMap);
-      const rightValue = this.resolveValue(condition.right, dataMap);
-
-      switch (condition.cmp) {
-        case "==":
-          return leftValue === rightValue;
-        case "!=":
-          return leftValue !== rightValue;
-        case ">":
-          return leftValue > rightValue;
-        case ">=":
-          return leftValue >= rightValue;
-        case "<":
-          return leftValue < rightValue;
-        case "<=":
-          return leftValue <= rightValue;
-        default:
-          return false;
+    // Handle objects
+    if (typeof a === "object" && typeof b === "object") {
+      const keysA = Object.keys(a);
+      const keysB = Object.keys(b);
+      
+      if (keysA.length !== keysB.length) return false;
+      
+      for (const key of keysA) {
+        if (!keysB.includes(key)) return false;
+        if (!this.deepEqual(a[key], b[key])) return false;
       }
+      return true;
     }
 
     return false;
-  }
-
-  private evaluateConditionWithDetails(condition: any, dataMap: Map<string, any>): { result: boolean; evaluated: any } {
-    if (condition.op) {
-      // Logical operation
-      const evaluatedArgs = condition.args.map((arg: any) => this.evaluateConditionWithDetails(arg, dataMap));
-      const results = evaluatedArgs.map((arg: any) => arg.result);
-      
-      let result: boolean;
-      if (condition.op === "and") {
-        result = results.every((r: boolean) => r === true);
-      } else if (condition.op === "or") {
-        result = results.some((r: boolean) => r === true);
-      } else {
-        result = false;
-      }
-      
-      return {
-        result,
-        evaluated: {
-          op: condition.op,
-          args: evaluatedArgs,
-        },
-      };
-    }
-
-    // Comparison
-    if (condition.left && condition.cmp && condition.right) {
-      const leftValue = this.resolveValue(condition.left, dataMap);
-      const rightValue = this.resolveValue(condition.right, dataMap);
-
-      let result: boolean;
-      switch (condition.cmp) {
-        case "==":
-          result = leftValue === rightValue;
-          break;
-        case "!=":
-          result = leftValue !== rightValue;
-          break;
-        case ">":
-          result = leftValue > rightValue;
-          break;
-        case ">=":
-          result = leftValue >= rightValue;
-          break;
-        case "<":
-          result = leftValue < rightValue;
-          break;
-        case "<=":
-          result = leftValue <= rightValue;
-          break;
-        default:
-          result = false;
-      }
-
-      return {
-        result,
-        evaluated: {
-          left: leftValue,
-          cmp: condition.cmp,
-          right: rightValue,
-        },
-      };
-    }
-
-    return { result: false, evaluated: {} };
-  }
-
-  private resolveValue(value: any, dataMap: Map<string, any>): any {
-    if (value.var) {
-      // Variable reference - need to resolve from dataMap
-      const varPath = value.var;
-      
-      // Extract base data-id from path (before .last, .first, [, or nested property)
-      const baseMatch = varPath.match(/^([^\[]+)/);
-      if (!baseMatch) {
-        return undefined;
-      }
-      
-      const baseDataId = baseMatch[1].split('.')[0]; // Get base data-id before any dots
-      const dataValue = dataMap.get(baseDataId);
-      
-      if (dataValue === undefined) {
-        return undefined;
-      }
-      
-      // Use interpolation helper to resolve paths like "sentiment.last.selected"
-      const interpolation = `\${${varPath}}`;
-      try {
-        const result = resolveInterpolation(interpolation, dataValue);
-        return result.resolvedValue;
-      } catch (error) {
-        // If interpolation fails, return undefined
-        return undefined;
-      }
-    } else if (value.const !== undefined) {
-      return value.const;
-    }
-    return undefined;
-  }
-
-  private determineNextNode(node: NodeObject, conditionResult: boolean): string | undefined {
-    // Check if node has routes property for conditional routing
-    const routes = (node as any)["routes"];
-    if (routes && Array.isArray(routes)) {
-      // Find a matching route based on condition result
-      for (const route of routes) {
-        const when = route.when;
-        // Check if route has a result matcher
-        if (when && when.result !== undefined) {
-          if (conditionResult === when.result) {
-            return route.to;
-          }
-        }
-      }
-    }
-    
-    // Fall back to next-node
-    return node["next-node"];
   }
 }
 

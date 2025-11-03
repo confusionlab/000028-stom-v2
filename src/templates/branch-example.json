@@ -28,17 +28,22 @@
       "node-type": "branch",
       "component": "branch",
       "component-version": "1.0.0",
-      "branch-condition": {
-        "op": "and",
-        "args": [
-          {
-            "left": { "var": "age" },
-            "cmp": ">=",
-            "right": { "const": 18 }
-          }
-        ]
-      },
-      "next-node": "node-adult"
+      "props": {
+        "switch": {
+          "var": "age.last.value",
+          "cases": [
+            {
+              "value": 18,
+              "to": "node-adult"
+            },
+            {
+              "value": 17,
+              "to": "node-minor"
+            }
+          ],
+          "default": "node-minor"
+        }
+      }
     },
     "node-adult": {
       "node-id": "node-adult",

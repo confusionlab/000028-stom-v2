@@ -6,12 +6,41 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
-      "condition": {
+      "switch": {
         "type": "object",
-        "description": "Branch condition to evaluate"
+        "description": "Switch-case routing configuration",
+        "properties": {
+          "var": {
+            "type": "string",
+            "description": "Variable path to check (e.g., 'option.last.selected' or 'age.last.value')"
+          },
+          "cases": {
+            "type": "array",
+            "description": "Array of case-value to node-id mappings",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "description": "Value to match against variable"
+                },
+                "to": {
+                  "type": "string",
+                  "description": "Node ID to route to when value matches"
+                }
+              },
+              "required": ["value", "to"]
+            },
+            "minItems": 1
+          },
+          "default": {
+            "type": "string",
+            "description": "Optional default node ID to route to if no case matches"
+          }
+        },
+        "required": ["var", "cases"]
       }
     },
-    "required": ["condition"]
+    "required": ["switch"]
   }
 }
 
