@@ -1340,6 +1340,68 @@ export default function EditorPage() {
               </div>
             )}
 
+            {/* Next Node */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Next Node
+              </label>
+              <select
+                value={nodeData.nextNode || ""}
+                onChange={(e) => {
+                  const nextNodeId = e.target.value || undefined;
+                  updateNodeData({ nextNode: nextNodeId });
+                  
+                  // Update edges to reflect this connection
+                  const existingEdge = edges.find(edge => edge.source === selectedNode.id);
+                  
+                  if (nextNodeId) {
+                    if (existingEdge) {
+                      // Update existing edge
+                      setEdges((eds) =>
+                        eds.map(edge =>
+                          edge.id === existingEdge.id
+                            ? { ...edge, target: nextNodeId, type: "floating" }
+                            : edge
+                        )
+                      );
+                    } else {
+                      // Create new edge
+                      setEdges((eds) => [
+                        ...eds,
+                        {
+                          id: `${selectedNode.id}-${nextNodeId}`,
+                          source: selectedNode.id,
+                          target: nextNodeId,
+                          type: "floating",
+                          animated: true,
+                          markerEnd: {
+                            type: MarkerType.ArrowClosed,
+                          },
+                          style: { stroke: "#64748b", strokeWidth: 2 },
+                        },
+                      ]);
+                    }
+                  } else if (existingEdge) {
+                    // Remove edge if nextNode is cleared
+                    setEdges((eds) => eds.filter(edge => edge.id !== existingEdge.id));
+                  }
+                }}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              >
+                <option value="">-- None --</option>
+                {nodes
+                  .filter((node) => node.id !== selectedNode.id && node.data)
+                  .map((node) => {
+                    const data = node.data as CustomNodeData;
+                    return (
+                      <option key={node.id} value={node.id}>
+                        {node.id}{data.metadata?.label && ` - ${data.metadata.label}`}
+                      </option>
+                    );
+                  })}
+              </select>
+            </div>
+
             {/* Metadata */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
