@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Block } from "./Block";
+import Card from "./Card";
 
 export interface CardOption {
   id: string;
@@ -75,21 +76,14 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
         <p className="text-foreground mb-4">{prompt}</p>
-        <div className="space-y-2">
+        <div className="flex gap-3 overflow-x-auto pb-4">
           {selectedOptions.map((option) => (
-            <div
+            <Card
               key={option.id}
-              className="bg-secondary px-4 py-3 rounded-lg"
-            >
-              <p className="font-semibold text-foreground">
-                {option.label}
-              </p>
-              {option.description && (
-                <p className="text-sm text-foreground mt-1">
-                  {option.description}
-                </p>
-              )}
-            </div>
+              textContent={option.label}
+              textBottom={option.description}
+              bgColor="#f3f4f6"
+            />
           ))}
         </div>
       </Block>
@@ -106,47 +100,30 @@ export const CardsMultiSelect: React.FC<CardsMultiSelectProps> = ({
             <button
               key={option.id}
               onClick={() => handleToggle(option.id)}
-              className={`flex-shrink-0 w-48 px-4 py-4 rounded-lg border-2 transition-all ${
-                isSelected
-                  ? "border-primary bg-accent"
-                  : "border-border hover:border-primary"
-              }`}
+              className="shrink-0 border-none bg-transparent p-0 cursor-pointer focus:outline-none relative"
             >
-              <div className="flex items-start gap-2">
-                <div
-                  className={`mt-1 w-5 h-5 rounded border-2 flex items-center justify-center ${
-                    isSelected
-                      ? "border-primary bg-primary"
-                      : "border-border"
-                  }`}
-                >
-                  {isSelected && (
-                    <svg
-                      className="w-3 h-3 text-primary-foreground"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
-                  )}
+              <Card
+                textContent={option.label}
+                textBottom={option.description}
+                bgColor={isSelected ? "#dbeafe" : "#ffffff"}
+              />
+              {isSelected && (
+                <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center">
+                  <svg
+                    className="w-4 h-4 text-white"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
                 </div>
-                <div className="flex-1">
-                  <p className="font-semibold text-foreground">
-                    {option.label}
-                  </p>
-                  {option.description && (
-                    <p className="text-sm text-foreground mt-1">
-                      {option.description}
-                    </p>
-                  )}
-                </div>
-              </div>
+              )}
             </button>
           );
         })}

@@ -1,0 +1,129 @@
+{
+  "node-map-id": "card-demo-flow",
+  "first-node": "node-intro",
+  "nodes": {
+    "node-intro": {
+      "node-id": "node-intro",
+      "node-type": "display",
+      "component": "text-heading",
+      "component-version": "1.0.0",
+      "props": {
+        "smallText": "Card Selection Demo",
+        "heading": "Choose your preferences"
+      },
+      "next-node": "node-favorite-color",
+      "metadata": {
+        "label": "Introduction"
+      }
+    },
+    "node-favorite-color": {
+      "node-id": "node-favorite-color",
+      "node-type": "input",
+      "component": "cards-single-select",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's your favorite color?",
+        "options": [
+          { 
+            "id": "blue", 
+            "label": "Blue", 
+            "description": "Calm and serene" 
+          },
+          { 
+            "id": "red", 
+            "label": "Red", 
+            "description": "Bold and energetic" 
+          },
+          { 
+            "id": "green", 
+            "label": "Green", 
+            "description": "Natural and peaceful" 
+          },
+          { 
+            "id": "purple", 
+            "label": "Purple", 
+            "description": "Creative and mysterious" 
+          },
+          { 
+            "id": "yellow", 
+            "label": "Yellow", 
+            "description": "Happy and cheerful" 
+          }
+        ]
+      },
+      "write-data-id": "favorite-color",
+      "next-node": "node-hobbies"
+    },
+    "node-hobbies": {
+      "node-id": "node-hobbies",
+      "node-type": "input",
+      "component": "cards-multi-select",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What are your hobbies? (Select all that apply)",
+        "options": [
+          { 
+            "id": "reading", 
+            "label": "Reading", 
+            "description": "Books and literature" 
+          },
+          { 
+            "id": "music", 
+            "label": "Music", 
+            "description": "Listening or playing" 
+          },
+          { 
+            "id": "sports", 
+            "label": "Sports", 
+            "description": "Physical activities" 
+          },
+          { 
+            "id": "cooking", 
+            "label": "Cooking", 
+            "description": "Creating delicious meals" 
+          },
+          { 
+            "id": "travel", 
+            "label": "Travel", 
+            "description": "Exploring new places" 
+          },
+          { 
+            "id": "art", 
+            "label": "Art", 
+            "description": "Creative expression" 
+          },
+          { 
+            "id": "gaming", 
+            "label": "Gaming", 
+            "description": "Video or board games" 
+          },
+          { 
+            "id": "photography", 
+            "label": "Photography", 
+            "description": "Capturing moments" 
+          }
+        ]
+      },
+      "write-data-id": "hobbies",
+      "next-node": "node-summary"
+    },
+    "node-summary": {
+      "node-id": "node-summary",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "Thank you for participating! Your selections have been recorded."
+      },
+      "metadata": {
+        "label": "Summary"
+      }
+    }
+  },
+  "metadata": {
+    "title": "Card Selection Demo",
+    "version": "1.0.0",
+    "createdAt": "2024-01-01T00:00:00.000Z"
+  }
+}
+

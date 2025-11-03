@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Block } from "./Block";
+import Card from "./Card";
 
 export interface CardOption {
   id: string;
@@ -46,14 +47,13 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
         <p className="text-foreground mb-4">{prompt}</p>
-        <div className="bg-secondary px-4 py-3 rounded-lg">
-          <p className="font-semibold text-foreground">
-            {selectedOption?.label}
-          </p>
-          {selectedOption?.description && (
-            <p className="text-sm text-foreground mt-1">
-              {selectedOption.description}
-            </p>
+        <div className="flex gap-3 overflow-x-auto pb-4">
+          {selectedOption && (
+            <Card
+              textContent={selectedOption.label}
+              textBottom={selectedOption.description}
+              bgColor="#f3f4f6"
+            />
           )}
         </div>
       </Block>
@@ -68,20 +68,13 @@ export const CardsSingleSelect: React.FC<CardsSingleSelectProps> = ({
           <button
             key={option.id}
             onClick={() => handleSelect(option.id)}
-            className={`flex-shrink-0 w-48 px-4 py-4 rounded-lg border-2 transition-all ${
-              localSelected === option.id
-                ? "border-primary bg-accent"
-                : "border-border hover:border-primary"
-            }`}
+            className="shrink-0 border-none bg-transparent p-0 cursor-pointer focus:outline-none"
           >
-            <p className="font-semibold text-foreground">
-              {option.label}
-            </p>
-            {option.description && (
-            <p className="text-sm text-foreground mt-1">
-              {option.description}
-            </p>
-            )}
+            <Card
+              textContent={option.label}
+              textBottom={option.description}
+              bgColor={localSelected === option.id ? "#dbeafe" : "#ffffff"}
+            />
           </button>
         ))}
       </div>
