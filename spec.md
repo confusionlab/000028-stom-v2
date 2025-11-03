@@ -976,9 +976,22 @@ const pages = await ctx.db
       { "op": "and|or", "args": [ /* nested */ ] }
     ]
   },
+  "evaluated?": {
+    "result": true | false,
+    "evaluated": {
+      "op?": "and | or",
+      "args?": [ /* recursive evaluated args */ ],
+      "left?": "resolved value",
+      "cmp?": "==|!=|>|>=|<|<=",
+      "right?": "resolved value"
+    }
+  },
+  "next-node-id?": "node-id",
   "route?": { "when": { /* AST */ }, "to": "node-id" }
 }
 ```
+
+The `evaluated` field captures the resolved values used during condition evaluation for debugging and auditing purposes. For comparison conditions, it shows the resolved left/right values and the operator used. For logical operations, it recursively contains the evaluated sub-conditions.
 
 ---
 

@@ -74,9 +74,12 @@ export class BranchProcessor implements BranchProcessorInterface {
     // Resolve interpolations in props (if any)
     const resolvedProps = resolveAllInterpolations(node.props, dataMap);
 
-    const result = this.evaluateCondition(condition, dataMap);
+    const { result, evaluated } = this.evaluateConditionWithDetails(condition, dataMap);
 
     console.log("[ PIPELINE ] BranchProcessor evaluated condition:", result);
+
+    // Determine next node based on routes
+    const nextNodeId = this.determineNextNode(node, result);
 
     // Log action
     if (this.actionHistory) {
@@ -86,14 +89,12 @@ export class BranchProcessor implements BranchProcessorInterface {
         action: {
           type: "branch",
           timestamp: new Date().toISOString(),
-          condition: result,
-          route: result,
+          condition: condition,
+          evaluated: evaluated,
+          "next-node-id": nextNodeId,
         },
       });
     }
-
-    // Determine next node based on routes
-    const nextNodeId = this.determineNextNode(node, result);
 
     console.log("[ PIPELINE ] BranchProcessor completing node:", node["node-id"], "next:", nextNodeId);
 
@@ -145,6 +146,72 @@ export class BranchProcessor implements BranchProcessorInterface {
     }
 
     return false;
+  }
+
+  private evaluateConditionWithDetails(condition: any, dataMap: Map<string, any>): { result: boolean; evaluated: any } {
+    if (condition.op) {
+      // Logical operation
+      const evaluatedArgs = condition.args.map((arg: any) => this.evaluateConditionWithDetails(arg, dataMap));
+      const results = evaluatedArgs.map((arg: any) => arg.result);
+      
+      let result: boolean;
+      if (condition.op === "and") {
+        result = results.every((r: boolean) => r === true);
+      } else if (condition.op === "or") {
+        result = results.some((r: boolean) => r === true);
+      } else {
+        result = false;
+      }
+      
+      return {
+        result,
+        evaluated: {
+          op: condition.op,
+          args: evaluatedArgs,
+        },
+      };
+    }
+
+    // Comparison
+    if (condition.left && condition.cmp && condition.right) {
+      const leftValue = this.resolveValue(condition.left, dataMap);
+      const rightValue = this.resolveValue(condition.right, dataMap);
+
+      let result: boolean;
+      switch (condition.cmp) {
+        case "==":
+          result = leftValue === rightValue;
+          break;
+        case "!=":
+          result = leftValue !== rightValue;
+          break;
+        case ">":
+          result = leftValue > rightValue;
+          break;
+        case ">=":
+          result = leftValue >= rightValue;
+          break;
+        case "<":
+          result = leftValue < rightValue;
+          break;
+        case "<=":
+          result = leftValue <= rightValue;
+          break;
+        default:
+          result = false;
+      }
+
+      return {
+        result,
+        evaluated: {
+          left: leftValue,
+          cmp: condition.cmp,
+          right: rightValue,
+        },
+      };
+    }
+
+    return { result: false, evaluated: {} };
   }
 
   private resolveValue(value: any, dataMap: Map<string, any>): any {

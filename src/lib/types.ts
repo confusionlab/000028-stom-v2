@@ -137,10 +137,24 @@ export interface PageOp {
   value?: any;
 }
 
+// Branch Evaluation Result - captures resolved values for debugging
+export interface BranchEvaluationResult {
+  result: boolean;
+  evaluated: {
+    op?: "and" | "or";
+    args?: any[];
+    left?: any;
+    cmp?: "==" | "!=" | ">" | ">=" | "<" | "<=";
+    right?: any;
+  };
+}
+
 export interface BranchAction {
   type: "branch";
   timestamp: string;
   condition: BranchCondition;
+  evaluated?: BranchEvaluationResult;
+  "next-node-id"?: NodeId;
   route?: {
     when: BranchCondition;
     to: NodeId;
