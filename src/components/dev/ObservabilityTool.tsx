@@ -67,7 +67,7 @@ export const ObservabilityTool: React.FC<ObservabilityToolProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-6xl h-[90vh] flex flex-col">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-6xl h-[90vh] flex flex-col" style={{ fontFamily: 'var(--font-inter), sans-serif' }}>
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
           <h2 className="text-2xl text-gray-900 dark:text-gray-100">
@@ -162,7 +162,7 @@ const NodeMapView: React.FC<{ nodeMap: NodeMap | null; latestNodeId?: string }> 
             <div className="flex items-start justify-between">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="font-mono text-sm font-semibold text-gray-900 dark:text-gray-100">{nodeId}</span>
+                  <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{nodeId}</span>
                   {nodeId === latestNodeId && (
                     <span className="text-xs bg-blue-500 text-white px-2 py-1 rounded">Current</span>
                   )}
@@ -180,7 +180,7 @@ const NodeMapView: React.FC<{ nodeMap: NodeMap | null; latestNodeId?: string }> 
                   {node.props && Object.keys(node.props).length > 0 && (
                     <details className="mt-2" open>
                       <summary className="cursor-pointer text-sm">Props</summary>
-                      <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
+                      <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto font-mono">
                         {JSON.stringify(node.props, null, 2)}
                       </pre>
                     </details>
@@ -207,7 +207,7 @@ const BlockHistoryView: React.FC<{ blockHistory: any }> = ({ blockHistory }) => 
         <div key={index} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
           <div className="flex items-start justify-between mb-2">
             <div>
-              <span className="font-mono text-sm text-gray-600 dark:text-gray-400">
+              <span className="text-sm text-gray-600 dark:text-gray-400">
                 {block.nodeInstanceId}
               </span>
               <span className="ml-2 text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">
@@ -224,7 +224,7 @@ const BlockHistoryView: React.FC<{ blockHistory: any }> = ({ blockHistory }) => 
           {block.props && (
             <details className="mt-2" open>
               <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Props</summary>
-              <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
+              <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto font-mono">
                 {JSON.stringify(block.props, null, 2)}
               </pre>
             </details>
@@ -256,7 +256,7 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
         {/* Switch Configuration */}
         <div>
           <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Switch Configuration</div>
-          <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm font-mono">
+          <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm">
             <div><span className="text-gray-500">var:</span> {switchConfig?.var}</div>
             <div className="mt-1"><span className="text-gray-500">cases:</span> {switchConfig?.cases?.length || 0} case(s)</div>
             {switchConfig?.default && (
@@ -271,7 +271,7 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
             <div className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
               Switch Result
             </div>
-            <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm font-mono space-y-1">
+            <div className="p-2 bg-gray-50 dark:bg-gray-900 rounded text-sm space-y-1">
               <div><span className="text-gray-500">Variable:</span> {result.var}</div>
               <div><span className="text-gray-500">Value:</span> {JSON.stringify(result.varValue)}</div>
               {result.matchedCase && (
@@ -314,7 +314,7 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
                 {action.action?.type}
               </span>
               {action.nodeInstanceId && (
-                <span className="font-mono text-xs text-gray-600 dark:text-gray-400">
+                <span className="text-xs text-gray-600 dark:text-gray-400">
                   {action.nodeInstanceId}
                 </span>
               )}
@@ -343,7 +343,7 @@ const ActionHistoryView: React.FC<{ actionHistory: any }> = ({ actionHistory }) 
           ) : (
             <details className="mt-2" open>
               <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Action Details</summary>
-              <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
+              <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto font-mono">
                 {JSON.stringify(action.action, null, 2)}
               </pre>
             </details>
@@ -381,7 +381,7 @@ const DataKVView: React.FC<{ allData: any }> = ({ allData }) => {
             className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
           >
             <div>
-              <code className="font-mono text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <code className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                 {dataKV.dataId}
               </code>
               <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
@@ -416,7 +416,7 @@ const DataKVView: React.FC<{ allData: any }> = ({ allData }) => {
                       Node Instance: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{instance.nodeInstanceId}</code>
                     </div>
                   )}
-                  <pre className="text-xs bg-gray-100 dark:bg-gray-900 rounded p-2 overflow-auto">
+                  <pre className="text-xs bg-gray-100 dark:bg-gray-900 rounded p-2 overflow-auto font-mono">
                     {JSON.stringify(instance.data, null, 2)}
                   </pre>
                 </div>
@@ -454,7 +454,7 @@ const ActiveBlockView: React.FC<{
         {currentActiveBlock ? (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-sm text-gray-600 dark:text-gray-400">
+              <span className="text-sm text-gray-600 dark:text-gray-400">
                 {currentActiveBlock["node-instance-id"]}
               </span>
               <span className={`text-xs px-2 py-1 rounded ${
@@ -470,7 +470,7 @@ const ActiveBlockView: React.FC<{
             </div>
             <details className="mt-2" open>
               <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-400">Props</summary>
-              <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
+              <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto font-mono">
                 {JSON.stringify(currentActiveBlock.ui.props, null, 2)}
               </pre>
             </details>
@@ -489,7 +489,7 @@ const ActiveBlockView: React.FC<{
           <div className="space-y-2">
             {pendingContinueResolvers.map((nodeInstanceId) => (
               <div key={nodeInstanceId} className="p-2 bg-gray-50 dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700">
-                <code className="font-mono text-sm text-gray-900 dark:text-gray-100">{nodeInstanceId}</code>
+                <code className="text-sm text-gray-900 dark:text-gray-100">{nodeInstanceId}</code>
               </div>
             ))}
           </div>
@@ -555,7 +555,7 @@ const QueuesView: React.FC<{
                     </div>
                     <div>
                       <span className="text-gray-600 dark:text-gray-400">Node Instance: </span>
-                      <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded font-mono text-xs">{entry.nodeInstanceId}</code>
+                      <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded text-xs">{entry.nodeInstanceId}</code>
                     </div>
                     {entry.writeDataId && (
                       <div>
@@ -602,7 +602,7 @@ const QueuesView: React.FC<{
                     </div>
                     <div>
                       <span className="text-gray-600 dark:text-gray-400">Node Instance: </span>
-                      <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded font-mono text-xs">{entry.nodeInstanceId}</code>
+                      <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded text-xs">{entry.nodeInstanceId}</code>
                     </div>
                     {entry.pageId && (
                       <div>
