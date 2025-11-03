@@ -51,12 +51,128 @@ interface CustomNodeData {
 
 // Custom Node Component
 const CustomNode = ({ data }: { data: CustomNodeData }) => {
+  const [showProps, setShowProps] = React.useState(false);
+  const [componentSchema, setComponentSchema] = React.useState<any>(null);
+  const { updateNodeData: updateNodeDataFlow } = useReactFlow();
   const nodeTypeColors = {
     display: "bg-blue-500",
     input: "bg-green-500",
     ai: "bg-purple-500",
     page: "bg-orange-500",
     branch: "bg-yellow-500",
+  };
+
+  // Fetch component schema
+  React.useEffect(() => {
+    const fetchSchema = async () => {
+      try {
+        const res = await fetch('/api/components');
+        if (res.ok) {
+          const components = await res.json();
+          const component = components.find((c: any) => 
+            c["component-id"] === data.component && c.version === data.componentVersion
+          );
+          if (component) {
+            setComponentSchema(component.propsSchema);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching component schema:', error);
+      }
+    };
+    fetchSchema();
+  }, [data.component, data.componentVersion]);
+
+  const updateProps = React.useCallback((newProps: Record<string, any>) => {
+    updateNodeDataFlow(data.nodeId, { props: newProps });
+  }, [data.nodeId, updateNodeDataFlow]);
+
+  const renderPropsEditor = (props: Record<string, any>, schema: any, onChange: (props: Record<string, any>) => void) => {
+    if (!schema || !schema.properties) {
+      return (
+        <div className="text-xs text-gray-500 italic">
+          No schema available.
+        </div>
+      );
+    }
+
+    const updateProp = (key: string, value: any) => {
+      onChange({ ...props, [key]: value });
+    };
+
+    return (
+      <div className="space-y-2">
+        {Object.entries(schema.properties).map(([key, prop]: [string, any]) => {
+          const isRequired = schema.required?.includes(key);
+          const value = props[key] ?? prop.default ?? "";
+
+          if (prop.type === "string") {
+            return (
+              <div key={key}>
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+                <textarea
+                  value={typeof value === "string" ? value : JSON.stringify(value)}
+                  onChange={(e) => updateProp(key, e.target.value)}
+                  className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+                  rows={2}
+                />
+              </div>
+            );
+          } else if (prop.type === "number" || prop.type === "integer") {
+            return (
+              <div key={key}>
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+                <input
+                  type="number"
+                  value={value}
+                  onChange={(e) => updateProp(key, prop.type === "integer" ? parseInt(e.target.value) : parseFloat(e.target.value))}
+                  className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+                />
+              </div>
+            );
+          } else if (prop.type === "boolean") {
+            return (
+              <div key={key} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={value === true}
+                  onChange={(e) => updateProp(key, e.target.checked)}
+                  className="w-3 h-3"
+                />
+                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+              </div>
+            );
+          } else if (prop.type === "array" || prop.type === "object") {
+            return (
+              <div key={key}>
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
+                  {key} {isRequired && <span className="text-red-500">*</span>}
+                </label>
+                <textarea
+                  value={JSON.stringify(value, null, 2)}
+                  onChange={(e) => {
+                    try {
+                      updateProp(key, JSON.parse(e.target.value));
+                    } catch {
+                      // Invalid JSON, ignore
+                    }
+                  }}
+                  className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs font-mono"
+                  rows={3}
+                />
+              </div>
+            );
+          }
+          return null;
+        })}
+      </div>
+    );
   };
 
   return (
@@ -85,13 +201,35 @@ const CustomNode = ({ data }: { data: CustomNodeData }) => {
           {data.writeDataId && (
             <div>Write: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{data.writeDataId}</code></div>
           )}
-          {data.nextNode && (
-            <div>Next: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{data.nextNode}</code></div>
-          )}
           {data.nodeType === "branch" && data.props.switch && (
             <div>Switch: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{data.props.switch.var}</code></div>
           )}
         </div>
+
+        {/* Props Editor */}
+        {componentSchema && (
+          <div className="mt-3 border-t border-gray-200 dark:border-gray-700 pt-2">
+            <button
+              onClick={() => setShowProps(!showProps)}
+              className="w-full text-left text-xs font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 flex items-center justify-between"
+            >
+              <span>Props</span>
+              <svg 
+                className={`w-3 h-3 transition-transform ${showProps ? 'rotate-180' : ''}`} 
+                fill="none" 
+                stroke="currentColor" 
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            {showProps && (
+              <div className="mt-2">
+                {renderPropsEditor(data.props, componentSchema, updateProps)}
+              </div>
+            )}
+          </div>
+        )}
       </div>
       
       {/* Handles - All sides for dynamic positioning based on closest edge */}

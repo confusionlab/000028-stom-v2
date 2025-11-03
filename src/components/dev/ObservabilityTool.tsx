@@ -172,11 +172,16 @@ const NodeMapView: React.FC<{ nodeMap: NodeMap | null; latestNodeId?: string }> 
                 </div>
                 <div className="text-sm text-gray-600 dark:text-gray-400">
                   <div>Component: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{node.component}@{node["component-version"]}</code></div>
-                  {node["next-node"] && (
-                    <div>Next: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{node["next-node"]}</code></div>
-                  )}
                   {node["write-data-id"] && (
                     <div>Write Data ID: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{node["write-data-id"]}</code></div>
+                  )}
+                  {node.props && Object.keys(node.props).length > 0 && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-sm">Props</summary>
+                      <pre className="mt-2 p-2 bg-gray-100 dark:bg-gray-900 rounded text-xs overflow-auto">
+                        {JSON.stringify(node.props, null, 2)}
+                      </pre>
+                    </details>
                   )}
                 </div>
               </div>
