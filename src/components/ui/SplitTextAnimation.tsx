@@ -36,9 +36,27 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
       const textElement = textRef.current;
       if (!textElement) return;
 
+      // Capture original line-height before splitting
+      const computedStyle = window.getComputedStyle(textElement);
+      const originalLineHeight = computedStyle.lineHeight;
+
       const split = new SplitText(textElement, { type: "chars" });
       splitRef.current = split;
       const chars = split.chars;
+
+      // Apply CSS to prevent character shifting and preserve line-height
+      chars.forEach((char) => {
+        if (char instanceof HTMLElement) {
+          char.style.setProperty("font-kerning", "none");
+          char.style.setProperty("text-rendering", "optimizeSpeed");
+          char.style.setProperty("line-height", originalLineHeight);
+          char.style.setProperty("margin", "0");
+          char.style.setProperty("margin-top", "0");
+          char.style.setProperty("margin-bottom", "0");
+          char.style.setProperty("margin-left", "0");
+          char.style.setProperty("margin-right", "0");
+        }
+      });
 
       gsap.set(chars, { opacity: 0, y: 50 });
       gsap.to(chars, {
@@ -48,11 +66,6 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
         stagger: 0.01,
         ease: "power2.out",
         onComplete: () => {
-          // Revert the split to restore original DOM structure
-          if (splitRef.current) {
-            splitRef.current.revert();
-            splitRef.current = null;
-          }
           onComplete?.();
         },
       });
@@ -61,10 +74,7 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
 
     // Cleanup on unmount
     return () => {
-      if (splitRef.current) {
-        splitRef.current.revert();
-        splitRef.current = null;
-      }
+      // No cleanup needed
     };
   }, [shouldAnimate, variant, containerRef, onComplete]);
 
