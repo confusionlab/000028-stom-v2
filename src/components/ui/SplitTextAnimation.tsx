@@ -53,12 +53,18 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
         }
       });
 
+      // Calculate stagger to ensure total stagger duration is 0.7s
+      const totalStaggerDuration = 0.7;
+      const staggerPerChar = chars.length > 1 
+        ? totalStaggerDuration / (chars.length - 1)
+        : 0.01;
+
       gsap.set(chars, { opacity: 0, y: 50 });
       gsap.to(chars, {
         opacity: 1,
         y: 0,
         duration: 1.2,
-        stagger: 0.01,
+        stagger: staggerPerChar,
         ease: "power2.out",
         onComplete: () => {
           onComplete?.();
