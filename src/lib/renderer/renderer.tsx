@@ -441,9 +441,12 @@ export const Renderer: React.FC<RendererProps> = ({
     <div
       id="renderer-container"
       className="w-full h-screen overflow-y-auto bg-background flex flex-col"
-      style={{ 
+      style={{
         padding: 0,
-        paddingBottom: hasHistoryBlocks ? '50vh' : 0
+        // Prevent browser scroll anchoring from causing tiny jumps when items are inserted above
+        overflowAnchor: 'none',
+        // Keep stable bottom padding to avoid layout shifts when history first appears
+        paddingBottom: '50vh',
       }}
     >
         {/* History blocks with per-block opacity control */}
