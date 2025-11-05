@@ -42,7 +42,7 @@ function parseMarkdown(content: string): React.ReactNode {
     // Handle bold text ( **text** )
     const parsedLine = parseInlineMarkdown(line);
     elements.push(
-      <div key={`line-${lineIndex}`} className="mb-2">
+      <div key={`line-${lineIndex}`}>
         {parsedLine}
       </div>
     );
