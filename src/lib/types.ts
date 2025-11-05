@@ -47,6 +47,9 @@ export interface NodeMap {
     title?: string;
     version: string;
     createdAt: string;
+    editor?: {
+      positions: Record<NodeId, { x: number; y: number }>;
+    };
   };
 }
 

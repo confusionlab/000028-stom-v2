@@ -465,7 +465,9 @@ const convertNodeMapToFlow = (nodeMap: NodeMap): { nodes: Node[]; edges: Edge[] 
   const nodes: Node[] = [];
   const edges: Edge[] = [];
   
-  const layout = generateLayout(nodeMap);
+  // Use saved positions if available, otherwise generate layout
+  const savedPositions = nodeMap.metadata?.editor?.positions;
+  const layout = savedPositions ? savedPositions : generateLayout(nodeMap);
   
   Object.entries(nodeMap.nodes).forEach(([nodeId, node]) => {
     const position = layout[nodeId] || { x: 0, y: 0 };
@@ -585,6 +587,14 @@ const convertFlowToNodeMap = (
   const branchEdgeMap = new Map<string, Array<{ value: any; to: NodeId }>>();
   const branchDefaultMap = new Map<string, NodeId>();
   
+  // Extract node positions for editor metadata
+  const positions: Record<NodeId, { x: number; y: number }> = {};
+  nodes.forEach((node) => {
+    if (node.position) {
+      positions[node.id] = { x: node.position.x, y: node.position.y };
+    }
+  });
+  
   // Build edge map for non-branch nodes
   // Build branch edge map for branch nodes
   edges.forEach((edge) => {
@@ -665,11 +675,19 @@ const convertFlowToNodeMap = (
     firstNodeId = firstNode ? firstNode.id : nodes[0]?.id || "node-1";
   }
   
+  // Create metadata with editor positions
+  const nodeMapMetadata: NodeMap["metadata"] = {
+    ...metadata,
+    editor: {
+      positions,
+    },
+  };
+  
   return {
     "node-map-id": originalNodeMapId || metadata.title?.toLowerCase().replace(/\s+/g, "-") + "-1" || "custom-flow-1",
     "first-node": firstNodeId,
     nodes: nodeMapNodes,
-    metadata,
+    metadata: nodeMapMetadata,
   };
 };
 

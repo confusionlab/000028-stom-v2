@@ -155,7 +155,13 @@ export function useSessionExecution(sessionId: SessionId) {
   const setNodeMapFromTemplate = useCallback((templateNodeMap: NodeMap) => {
     // Only set if we don't have a node map from execution state
     if (!nodeMap && !persistedExecutionState) {
-      setNodeMap(templateNodeMap);
+      // Strip editor metadata when copying template for session
+      const { editor, ...metadataWithoutEditor } = templateNodeMap.metadata;
+      const cleanedNodeMap: NodeMap = {
+        ...templateNodeMap,
+        metadata: metadataWithoutEditor,
+      };
+      setNodeMap(cleanedNodeMap);
     }
   }, [nodeMap, persistedExecutionState]);
 
@@ -388,13 +394,15 @@ export function useSessionExecution(sessionId: SessionId) {
         });
     } else {
       // Create execution state first, then start
+      // Strip editor metadata when creating snapshot
+      const { editor, ...metadataWithoutEditor } = nodeMap.metadata;
       createExecutionState({
         sessionId: sessionId as any,
         nodeMapSnapshot: {
           nodeMapId: nodeMap["node-map-id"],
           firstNode: nodeMap["first-node"],
           nodes: nodeMap.nodes,
-          metadata: nodeMap.metadata,
+          metadata: metadataWithoutEditor,
         },
       }).then(() => {
         // Start new execution
