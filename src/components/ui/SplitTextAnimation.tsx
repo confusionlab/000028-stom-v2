@@ -23,36 +23,62 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
   const hasInitializedRef = useRef(false);
 
   useEffect(() => {
-    // Initialize split once per instance so both active and snapshot share identical DOM
-    if (hasInitializedRef.current) return;
+    // Helper to actually perform splitting and set visual state
+    const performSplit = () => {
+      if (hasInitializedRef.current) return;
 
-    const containerElement = containerRef?.current || textRef.current?.parentElement;
-    if (!containerElement) return;
+      const containerElement = containerRef?.current || textRef.current?.parentElement;
+      if (!containerElement) return;
 
-    const textElement = textRef.current;
-    if (!textElement) return;
+      const textElement = textRef.current;
+      if (!textElement) return;
 
-    hasInitializedRef.current = true;
+      hasInitializedRef.current = true;
 
-    const split = new SplitText(textElement, { type: "chars" });
-    const chars = split.chars;
+      const split = new SplitText(textElement, { type: "chars" });
+      const chars = split.chars;
 
-    if (variant === "active" && shouldAnimate) {
-    gsap.set(chars, { opacity: 0, y: 50 });
-    gsap.to(chars, {
-      opacity: 1,
-      y: 0,
-      duration: 1.2,
-      stagger: 0.01,
-      ease: "power2.out",
-      onComplete: () => {
-        onComplete?.();
-      },
-    });
-    gsap.set(containerElement, { opacity: 1 });
-    } else {
-      // Snapshot or no animation: ensure final visual state without motion
-      gsap.set(chars, { opacity: 1, y: 0 });
+      if (variant === "active" && shouldAnimate) {
+        gsap.set(chars, { opacity: 0, y: 50 });
+        gsap.to(chars, {
+          opacity: 1,
+          y: 0,
+          duration: 1.2,
+          stagger: 0.01,
+          ease: "power2.out",
+          onComplete: () => {
+            onComplete?.();
+          },
+        });
+        gsap.set(containerElement, { opacity: 1 });
+      } else {
+        // Snapshot or no animation: ensure final visual state without motion
+        gsap.set(chars, { opacity: 1, y: 0 });
+      }
+    };
+
+    // For snapshot variant, defer SplitText to idle time to avoid blocking paint
+    if (variant === "snapshot") {
+      const schedule = (cb: () => void) => {
+        const w = window as unknown as { requestIdleCallback?: (cb: IdleRequestCallback, opts?: { timeout?: number }) => number };
+        if (typeof w.requestIdleCallback === "function") {
+          w.requestIdleCallback(() => cb(), { timeout: 200 });
+        } else {
+          setTimeout(cb, 32);
+        }
+      };
+
+      schedule(() => {
+        if (!hasInitializedRef.current) {
+          performSplit();
+        }
+      });
+      return;
+    }
+
+    // Active (or default) variant: do it immediately
+    if (!hasInitializedRef.current) {
+      performSplit();
     }
   }, [shouldAnimate, variant, containerRef, onComplete]);
 
