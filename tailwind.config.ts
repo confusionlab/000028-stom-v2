@@ -6,7 +6,11 @@ const config: Config = {
     "./src/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        inter: ["var(--font-inter)", "sans-serif"],
+      },
+    },
   },
   plugins: [],
 };

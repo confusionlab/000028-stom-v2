@@ -51,9 +51,8 @@ interface CustomNodeData {
 
 // Custom Node Component
 const CustomNode = ({ data, id }: { data: CustomNodeData; id: string }) => {
-  const [showProps, setShowProps] = React.useState(true);
   const [componentSchema, setComponentSchema] = React.useState<any>(null);
-  const { setNodes } = useReactFlow();
+  const { setNodes, getNodes } = useReactFlow();
   const nodeTypeColors = {
     display: "bg-blue-500",
     input: "bg-green-500",
@@ -182,7 +181,7 @@ const CustomNode = ({ data, id }: { data: CustomNodeData; id: string }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-2 border-gray-200 dark:border-gray-700 min-w-[200px]">
+    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg border-2 border-gray-200 dark:border-gray-700 min-w-[200px] font-inter">
       {/* Header */}
       <div className={`${nodeTypeColors[data.nodeType]} text-white px-4 py-2 rounded-t-lg`}>
         <div className="flex items-center justify-between">
@@ -203,33 +202,61 @@ const CustomNode = ({ data, id }: { data: CustomNodeData; id: string }) => {
           {data.writeDataId && (
             <div>Write: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{data.writeDataId}</code></div>
           )}
-          {data.nodeType === "branch" && data.props.switch && (
-            <div>Switch: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{data.props.switch.var}</code></div>
-          )}
+          {data.nodeType === "branch" && data.props.switch && (() => {
+            const switchConfig = data.props.switch;
+            const cases = switchConfig.cases || [];
+            const getNodeDisplayText = (nodeId: string) => {
+              const allNodes = getNodes();
+              const node = allNodes.find((n) => n.id === nodeId);
+              if (!node) return nodeId;
+              const nodeData = node.data as CustomNodeData;
+              return nodeId + (nodeData.metadata?.label ? ` - ${nodeData.metadata.label}` : "");
+            };
+            
+            return (
+              <div className="mt-2 space-y-2">
+                <div className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  Switch: <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">{switchConfig.var}</code>
+                </div>
+                {cases.length > 0 && (
+                  <div className="space-y-1.5">
+                    {cases.map((caseItem: any, index: number) => (
+                      <div key={index} className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1 bg-gray-50 dark:bg-gray-900/50">
+                        <div className="text-xs">
+                          <span className="font-medium text-gray-700 dark:text-gray-300">
+                            {typeof caseItem.value === "string" ? `"${caseItem.value}"` : JSON.stringify(caseItem.value)}
+                          </span>
+                          {caseItem.to && (
+                            <span className="text-gray-600 dark:text-gray-400 ml-1">
+                              → {getNodeDisplayText(caseItem.to)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {switchConfig.default && (
+                  <div className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1 bg-gray-50 dark:bg-gray-900/50">
+                    <div className="text-xs">
+                      <span className="font-medium text-gray-700 dark:text-gray-300">default</span>
+                      <span className="text-gray-600 dark:text-gray-400 ml-1">
+                        → {getNodeDisplayText(switchConfig.default)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Props Editor */}
         {componentSchema && (
           <div className="mt-3 border-t border-gray-200 dark:border-gray-700 pt-2">
-            <button
-              onClick={() => setShowProps(!showProps)}
-              className="w-full text-left text-xs font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 flex items-center justify-between"
-            >
-              <span>Props</span>
-              <svg 
-                className={`w-3 h-3 transition-transform ${showProps ? 'rotate-180' : ''}`} 
-                fill="none" 
-                stroke="currentColor" 
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            {showProps && (
-              <div className="mt-2">
-                {renderPropsEditor(data.props, componentSchema, updateProps)}
-              </div>
-            )}
+            <div className="mt-2">
+              {renderPropsEditor(data.props, componentSchema, updateProps)}
+            </div>
           </div>
         )}
       </div>
@@ -1366,9 +1393,9 @@ export default function EditorPage() {
   const nodeData = selectedNode?.data as CustomNodeData | undefined;
 
   return (
-    <div className="h-screen w-screen bg-gray-50 dark:bg-black">
+    <div className="h-screen w-screen bg-gray-50 dark:bg-black font-inter">
       {/* Header */}
-      <div className="absolute top-0 left-0 right-0 z-10 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 shadow-sm">
+      <div className="absolute top-0 left-0 right-0 z-10 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 shadow-sm font-inter">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <h1 className="text-xl text-gray-900 dark:text-gray-100">
@@ -1479,7 +1506,7 @@ export default function EditorPage() {
 
       {/* First Node Indicator */}
       {firstNodeId && nodes.length > 0 && (
-        <div className="absolute bottom-4 left-4 bg-blue-500 text-white px-3 py-2 rounded-md shadow-lg z-10 text-sm">
+        <div className="absolute bottom-4 left-4 bg-blue-500 text-white px-3 py-2 rounded-md shadow-lg z-10 text-sm font-inter">
           <span className="font-semibold">First Node:</span>{" "}
           <span className="font-mono">{firstNodeId}</span>
         </div>
@@ -1487,7 +1514,7 @@ export default function EditorPage() {
 
       {/* Selected Edge Panel */}
       {selectedEdge && !isEditing && (
-        <div className="absolute top-16 right-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4">
+        <div className="absolute top-16 right-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4 font-inter">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Edge Connection
@@ -1547,7 +1574,7 @@ export default function EditorPage() {
 
       {/* Validation Errors */}
       {validationErrors.length > 0 && (
-        <div className="absolute bottom-4 right-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg shadow-lg z-10 p-4 max-w-md">
+        <div className="absolute bottom-4 right-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg shadow-lg z-10 p-4 max-w-md font-inter">
           <h3 className="text-sm font-semibold text-red-900 dark:text-red-100 mb-2">
             Validation Errors
           </h3>
@@ -1567,7 +1594,7 @@ export default function EditorPage() {
 
       {/* Metadata Edit Panel */}
       {isMetadataEditing && (
-        <div className="absolute top-16 left-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4">
+        <div className="absolute top-16 left-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4 font-inter">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Template Metadata
@@ -1611,7 +1638,7 @@ export default function EditorPage() {
 
       {/* Node Edit Panel */}
       {isEditing && selectedNode && nodeData && (
-        <div className="absolute top-16 right-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4 max-h-[calc(100vh-80px)] overflow-y-auto">
+        <div className="absolute top-16 right-4 w-96 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-20 p-4 max-h-[calc(100vh-80px)] overflow-y-auto font-inter">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Edit Node
