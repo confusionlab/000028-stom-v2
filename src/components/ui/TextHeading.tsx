@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Block } from "./Block";
 import { SplitTextAnimation } from "./SplitTextAnimation";
 
@@ -39,7 +39,7 @@ export const TextHeading: React.FC<TextHeadingProps> = ({
 
 
   // Calculate dynamic top padding to center content vertically
-  useEffect(() => {
+  useLayoutEffect(() => {
     const calculatePadding = () => {
       const container = containerRef.current;
       if (!container) return;
