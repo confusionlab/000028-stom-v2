@@ -44,17 +44,31 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
       splitRef.current = split;
       const chars = split.chars;
 
+      // Remove margin-bottom from line wrappers (if text wraps)
+      // SplitText creates line divs when text wraps - remove mb-2 from them
+      if (split.lines && split.lines.length > 0) {
+        split.lines.forEach((line) => {
+          if (line instanceof HTMLElement) {
+            line.style.setProperty("margin-bottom", "0");
+            line.classList.remove("mb-2");
+          }
+        });
+      }
+
+      // Also check all direct child divs in case lines are created differently
+      Array.from(textElement.children).forEach((child) => {
+        if (child instanceof HTMLElement && child.tagName === "DIV") {
+          child.style.setProperty("margin-bottom", "0");
+          child.classList.remove("mb-2");
+        }
+      });
+
       // Apply CSS to prevent character shifting and preserve line-height
       chars.forEach((char) => {
         if (char instanceof HTMLElement) {
           char.style.setProperty("font-kerning", "none");
           char.style.setProperty("text-rendering", "optimizeSpeed");
           char.style.setProperty("line-height", originalLineHeight);
-          char.style.setProperty("margin", "0");
-          char.style.setProperty("margin-top", "0");
-          char.style.setProperty("margin-bottom", "0");
-          char.style.setProperty("margin-left", "0");
-          char.style.setProperty("margin-right", "0");
         }
       });
 
