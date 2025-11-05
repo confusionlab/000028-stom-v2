@@ -49,6 +49,8 @@ export const Renderer: React.FC<RendererProps> = ({
   const gsapAnimationsRef = useRef<Map<NodeInstanceId, gsap.core.Tween>>(new Map());
   // Track which blocks have had initial opacity set to avoid resetting on re-renders
   const initializedBlocksRef = useRef<Set<NodeInstanceId>>(new Set());
+  // Track the current container scroll tween so we can cancel/replace it
+  const containerScrollTweenRef = useRef<gsap.core.Tween | null>(null);
 
   // Combine block history and active block into timeline
   const timeline = useMemo(() => {
@@ -99,6 +101,8 @@ export const Renderer: React.FC<RendererProps> = ({
   // Handle scroll events to detect user scrolling
   useEffect(() => {
     const handleScroll = () => {
+      // Ignore scroll events triggered by our own programmatic auto-scroll
+      if (isAutoScrolling) return;
       setUserScrolling(true);
       if (scrollTimeoutRef.current) {
         clearTimeout(scrollTimeoutRef.current);
@@ -118,7 +122,7 @@ export const Renderer: React.FC<RendererProps> = ({
         }
       };
     }
-  }, []);
+  }, [isAutoScrolling]);
 
   // Auto-scroll to active block only when it's first mounted or transitions from pending to active
   useEffect(() => {
@@ -181,13 +185,24 @@ export const Renderer: React.FC<RendererProps> = ({
             elementTopWithinContainer - (container.clientHeight / 2) + (activeEl.clientHeight / 2);
           const maxScrollTop = container.scrollHeight - container.clientHeight;
           const clampedScrollTop = Math.max(0, Math.min(centeredScrollTop, maxScrollTop));
-          gsap.to(container, {
+          // Cancel any in-progress container scroll tween before starting a new one
+          if (containerScrollTweenRef.current) {
+            containerScrollTweenRef.current.kill();
+            containerScrollTweenRef.current = null;
+          }
+          containerScrollTweenRef.current = gsap.to(container, {
             scrollTo: { y: clampedScrollTop },
             duration: 1,
             ease: "power2.inOut",
             onStart: () => setIsAutoScrolling(true),
-            onComplete: () => setIsAutoScrolling(false),
-            onInterrupt: () => setIsAutoScrolling(false),
+            onComplete: () => {
+              setIsAutoScrolling(false);
+              containerScrollTweenRef.current = null;
+            },
+            onInterrupt: () => {
+              setIsAutoScrolling(false);
+              containerScrollTweenRef.current = null;
+            },
           });
         } else {
           setIsAutoScrolling(false);
@@ -411,6 +426,10 @@ export const Renderer: React.FC<RendererProps> = ({
       });
       gsapAnimationsRef.current.clear();
       blockElementRefs.current.clear();
+      if (containerScrollTweenRef.current) {
+        containerScrollTweenRef.current.kill();
+        containerScrollTweenRef.current = null;
+      }
     };
   }, []);
   const handleContinue = (
