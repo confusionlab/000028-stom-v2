@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { Block } from "./Block";
-import { SplitTextAnimation } from "./SplitTextAnimation";
 
 export interface TextInputProps {
   prompt: string;
@@ -107,15 +106,9 @@ export const TextInput: React.FC<TextInputProps> = ({
     return (
       <Block variant={variant} shouldAnimate={shouldAnimate}>
         <div ref={containerRef} className="space-y-4">
-          <SplitTextAnimation
-            shouldAnimate={shouldAnimate}
-            variant={variant}
-            containerRef={containerRef}
-          >
-            <div className="prompt-text italic text-3xl text-foreground">
-              {prompt}
-            </div>
-          </SplitTextAnimation>
+          <div className="prompt-text italic text-3xl text-foreground">
+            {prompt}
+          </div>
           <div className="w-full font-serif text-3xl leading-relaxed text-foreground p-0 m-0 box-border">
             {displayValue}
           </div>
@@ -128,15 +121,9 @@ export const TextInput: React.FC<TextInputProps> = ({
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
       <div ref={containerRef} className="space-y-4">
-        <SplitTextAnimation
-          shouldAnimate={shouldAnimate}
-          variant={variant}
-          containerRef={containerRef}
-        >
-          <div className="prompt-text italic text-3xl text-foreground">
-            {prompt}
-          </div>
-        </SplitTextAnimation>
+        <div className="prompt-text italic text-3xl text-foreground">
+          {prompt}
+        </div>
           <textarea
           ref={inputRef}
             value={value}

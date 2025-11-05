@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useRef } from "react";
 import { Block } from "./Block";
-import { SplitTextAnimation } from "./SplitTextAnimation";
 
 export interface TextSimpleProps {
   text: string;
@@ -144,13 +143,7 @@ export const TextSimple: React.FC<TextSimpleProps> = ({
   return (
     <Block variant={variant} shouldAnimate={shouldAnimate}>
       <div ref={containerRef} className="py-10 text-3xl text-foreground">
-        <SplitTextAnimation
-          shouldAnimate={shouldAnimate}
-          variant={variant}
-          containerRef={containerRef}
-        >
-          {parsedContent}
-        </SplitTextAnimation>
+        {parsedContent}
       </div>
     </Block>
   );
