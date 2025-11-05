@@ -23,35 +23,31 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
   const splitRef = useRef<SplitText | null>(null);
 
   useEffect(() => {
-    // For snapshot variant, just render plain text - no SplitText at all
-    if (variant === "snapshot") {
-      return;
-    }
+    const textElement = textRef.current;
+    if (!textElement) return;
 
-    // For active variant with animation
+    // Capture original line-height before splitting
+    const computedStyle = window.getComputedStyle(textElement);
+    const originalLineHeight = computedStyle.lineHeight;
+
+    // Split text for both variants to keep DOM structure identical
+    const split = new SplitText(textElement, { type: "chars" });
+    splitRef.current = split;
+    const chars = split.chars;
+
+    // Apply CSS to prevent character shifting and preserve line-height
+    chars.forEach((char) => {
+      if (char instanceof HTMLElement) {
+        char.style.setProperty("font-kerning", "none");
+        char.style.setProperty("text-rendering", "optimizeSpeed");
+        char.style.setProperty("line-height", originalLineHeight);
+      }
+    });
+
+    // Only animate for active variant with shouldAnimate
     if (variant === "active" && shouldAnimate) {
       const containerElement = containerRef?.current || textRef.current?.parentElement;
       if (!containerElement) return;
-
-      const textElement = textRef.current;
-      if (!textElement) return;
-
-      // Capture original line-height before splitting
-      const computedStyle = window.getComputedStyle(textElement);
-      const originalLineHeight = computedStyle.lineHeight;
-
-      const split = new SplitText(textElement, { type: "chars" });
-      splitRef.current = split;
-      const chars = split.chars;
-
-      // Apply CSS to prevent character shifting and preserve line-height
-      chars.forEach((char) => {
-        if (char instanceof HTMLElement) {
-          char.style.setProperty("font-kerning", "none");
-          char.style.setProperty("text-rendering", "optimizeSpeed");
-          char.style.setProperty("line-height", originalLineHeight);
-        }
-      });
 
       gsap.set(chars, { opacity: 0, y: 50 });
       gsap.to(chars, {
@@ -73,6 +69,6 @@ export const SplitTextAnimation: React.FC<SplitTextAnimationProps> = ({
     };
   }, [shouldAnimate, variant, containerRef, onComplete]);
 
-  return <div ref={variant === "snapshot" ? undefined : textRef}>{children}</div>;
+  return <div ref={textRef}>{children}</div>;
 };
 
