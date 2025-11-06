@@ -126,7 +126,7 @@ export class AIProcessor implements AIProcessorInterface {
       this.queueOrder++;
       
       // Build request (handle ai-modular specially)
-      const isModular = node.component.startsWith("ai-modular@");
+      const isModular = node.component === "ai-modular" || node.component.startsWith("ai-modular@");
       let userPrompt = resolvedProps.userPrompt || "";
       let systemPromptTemplate = resolvedProps.systemPromptTemplate || "process";
       let vars = { ...(resolvedProps.vars || {}) };
@@ -244,7 +244,7 @@ export class AIProcessor implements AIProcessorInterface {
     console.log("[ PIPELINE ] AIProcessor executing AI action:", nodeInstanceId);
 
     // Check if this is ai-modular component
-    const isModular = node.component.startsWith("ai-modular@");
+    const isModular = node.component === "ai-modular" || node.component.startsWith("ai-modular@");
     
     let userPrompt = props.userPrompt || "";
     let systemPromptTemplate = props.systemPromptTemplate || "process";
