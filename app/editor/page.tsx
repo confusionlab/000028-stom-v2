@@ -1835,6 +1835,8 @@ export default function EditorPage() {
             onInit={(instance) => {
               reactFlowInstanceRef.current = instance;
             }}
+            minZoom={0.033}
+            maxZoom={2}
             onWheel={(event) => {
               // Cmd/Ctrl + scroll = zoom
               if (event.metaKey || event.ctrlKey) {
@@ -1843,7 +1845,7 @@ export default function EditorPage() {
                 const instance = reactFlowInstanceRef.current;
                 if (instance) {
                   const currentZoom = instance.getZoom();
-                  const newZoom = Math.max(0.1, Math.min(2, currentZoom + delta));
+                  const newZoom = Math.max(0.033, Math.min(2, currentZoom + delta));
                   instance.zoomTo(newZoom);
                 }
               }
@@ -1857,17 +1859,9 @@ export default function EditorPage() {
         )}
       </div>
 
-      {/* First Node Indicator */}
-      {firstNodeId && nodes.length > 0 && (
-        <div className="absolute bottom-4 left-4 bg-blue-500 text-white px-3 py-2 rounded-md shadow-lg z-10 text-sm font-inter">
-          <span className="font-semibold">First Node:</span>{" "}
-          <span className="font-mono">{firstNodeId}</span>
-        </div>
-      )}
-
       {/* Auto Arrange Button */}
       {selectedNodeIds.length > 0 && (
-        <div className="absolute bottom-4 left-4 z-10" style={{ marginTop: firstNodeId ? '60px' : '0' }}>
+        <div className="absolute bottom-4 left-4 z-10">
           <button
             onClick={() => autoArrangeNodes(selectedNodeIds)}
             className="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-md shadow-lg text-sm font-medium transition-colors font-inter"
