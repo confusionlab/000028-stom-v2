@@ -38,7 +38,7 @@
         "prompt": "Do you feel any residue of yesterday?"
       },
       "write-data-id": "residue",
-      "next-node": "node-evaluate-residue",
+      "next-node": "node-1762400590492",
       "metadata": {
         "label": "Residue Question"
       }
@@ -326,6 +326,77 @@
       "metadata": {
         "label": "Title Day"
       }
+    },
+    "node-1762400590492": {
+      "node-id": "node-1762400590492",
+      "node-type": "ai",
+      "component": "ai-modular",
+      "component-version": "1.0.0",
+      "props": {
+        "operations": {
+          "ready": {
+            "type": "select",
+            "prompt": "Are all the requirements fulfilled?",
+            "options": [
+              "[yes, no]"
+            ]
+          },
+          "follow-up": {
+            "type": "process",
+            "prompt": "write a concise follow up question to find out the missing requirements"
+          }
+        },
+        "context": "For the entries below, look for these requirements: Specific action from yesterday, specific emotion from yesterday.\n\nEntries: ${residue} "
+      },
+      "write-data-id": "residue-response",
+      "next-node": "node-1762401635051",
+      "metadata": {}
+    },
+    "node-1762401558585": {
+      "node-id": "node-1762401558585",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "Great! (debug)"
+      },
+      "next-node": "node-evaluate-residue",
+      "metadata": {}
+    },
+    "node-1762401597606": {
+      "node-id": "node-1762401597606",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "${residue-response.last.follow-up}"
+      },
+      "write-data-id": "residue",
+      "next-node": "node-1762400590492",
+      "metadata": {}
+    },
+    "node-1762401635051": {
+      "node-id": "node-1762401635051",
+      "node-type": "branch",
+      "component": "branch",
+      "component-version": "1.0.0",
+      "props": {
+        "switch": {
+          "var": "residue-response.last.ready",
+          "cases": [
+            {
+              "value": "yes",
+              "to": "node-1762401558585"
+            },
+            {
+              "value": "no",
+              "to": "node-1762401597606"
+            }
+          ],
+          "default": "node-1762401558585"
+        }
+      },
+      "metadata": {}
     }
   },
   "metadata": {
@@ -417,6 +488,22 @@
         "node-title-day": {
           "x": 216.138155775572,
           "y": 6459.789507590849
+        },
+        "node-1762400590492": {
+          "x": 572.8635299616882,
+          "y": 360.744191255938
+        },
+        "node-1762401558585": {
+          "x": 768.9802630996671,
+          "y": 1268.3896950477247
+        },
+        "node-1762401597606": {
+          "x": 1156.9271293353302,
+          "y": 426.4029363548083
+        },
+        "node-1762401635051": {
+          "x": 1156.5218143216598,
+          "y": 782.8661169163205
         }
       }
     }
