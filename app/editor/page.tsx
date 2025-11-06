@@ -1312,13 +1312,81 @@ export default function EditorPage() {
       });
     });
     
-    // Convert to array for easier rendering
-    return Array.from(dataMap.entries()).map(([dataId, info]) => ({
+    // Build node order map by traversing graph from first node (BFS)
+    const nodeOrderMap = new Map<NodeId, number>();
+    let orderCounter = 0;
+    const visited = new Set<NodeId>();
+    const queue: NodeId[] = [];
+    
+    // Start from first node
+    if (firstNodeId) {
+      queue.push(firstNodeId);
+      visited.add(firstNodeId);
+    }
+    
+    // BFS traversal
+    while (queue.length > 0) {
+      const nodeId = queue.shift()!;
+      nodeOrderMap.set(nodeId, orderCounter++);
+      
+      const node = nodes.find((n) => n.id === nodeId);
+      if (!node) continue;
+      
+      const data = node.data as CustomNodeData;
+      const nextNodes: NodeId[] = [];
+      
+      // Follow next-node for regular nodes
+      if (data.nextNode && data.nodeType !== "branch") {
+        nextNodes.push(data.nextNode);
+      }
+      
+      // For branch nodes, follow all cases and default
+      if (data.nodeType === "branch" && data.props.switch) {
+        const switchConfig = data.props.switch;
+        if (switchConfig.cases) {
+          switchConfig.cases.forEach((caseItem: any) => {
+            if (caseItem.to) {
+              nextNodes.push(caseItem.to);
+            }
+          });
+        }
+        if (switchConfig.default) {
+          nextNodes.push(switchConfig.default);
+        }
+      }
+      
+      // Add unvisited next nodes to queue
+      nextNodes.forEach((nextId) => {
+        if (!visited.has(nextId)) {
+          visited.add(nextId);
+          queue.push(nextId);
+        }
+      });
+    }
+    
+    // For nodes not in the main flow (orphaned), assign them a high order number
+    nodes.forEach((node) => {
+      if (!nodeOrderMap.has(node.id)) {
+        nodeOrderMap.set(node.id, 9999 + orderCounter++);
+      }
+    });
+    
+    // Convert to array and sort by node order (when created)
+    const result = Array.from(dataMap.entries()).map(([dataId, info]) => ({
       dataId,
       createdBy: info.createdBy,
       readBy: Array.from(info.readBy),
-    })).sort((a, b) => a.dataId.localeCompare(b.dataId));
-  }, [nodes]);
+      createdByOrder: nodeOrderMap.get(info.createdBy) ?? 99999,
+    }));
+    
+    // Sort by creation order, then by data ID name as tiebreaker
+    return result.sort((a, b) => {
+      if (a.createdByOrder !== b.createdByOrder) {
+        return a.createdByOrder - b.createdByOrder;
+      }
+      return a.dataId.localeCompare(b.dataId);
+    });
+  }, [nodes, firstNodeId]);
 
   // Render props editor based on schema
   const renderPropsEditor = (props: Record<string, any>, schema: any, onChange: (props: Record<string, any>) => void) => {
