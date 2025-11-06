@@ -106,6 +106,167 @@ const CustomNode = ({ data, id }: { data: CustomNodeData; id: string }) => {
       onChange({ ...props, [key]: value });
     };
 
+    // Special handling for ai-modular component
+    if (data.component === "ai-modular" || data.component.startsWith("ai-modular@")) {
+      const context = props.context || "";
+      const operations = props.operations || {};
+
+      const updateOperation = (opKey: string, operation: any) => {
+        const newOperations = { ...operations, [opKey]: operation };
+        updateProp("operations", newOperations);
+      };
+
+      const deleteOperation = (opKey: string) => {
+        const newOperations = { ...operations };
+        delete newOperations[opKey];
+        updateProp("operations", newOperations);
+      };
+
+      const addOperation = () => {
+        const newKey = `operation-${Object.keys(operations).length + 1}`;
+        updateOperation(newKey, { type: "process", prompt: "" });
+      };
+
+      const updateOperationKey = (oldKey: string, newKey: string) => {
+        if (newKey === oldKey || !newKey.trim()) return;
+        const newOperations: any = {};
+        Object.keys(operations).forEach(key => {
+          if (key === oldKey) {
+            newOperations[newKey] = operations[key];
+          } else {
+            newOperations[key] = operations[key];
+          }
+        });
+        updateProp("operations", newOperations);
+      };
+
+      return (
+        <div className="space-y-3">
+          {/* Context */}
+          <div>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Context <span className="text-red-500">*</span>
+            </label>
+            <textarea
+              value={context}
+              onChange={(e) => updateProp("context", e.target.value)}
+              placeholder="Text that can be interpolated (e.g., ${data-id})"
+              className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+              rows={3}
+            />
+          </div>
+
+          {/* Operations */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">
+                Operations <span className="text-red-500">*</span>
+              </label>
+              <button
+                onClick={addOperation}
+                className="px-2 py-0.5 text-xs bg-purple-500 hover:bg-purple-600 text-white rounded"
+              >
+                + Add
+              </button>
+            </div>
+            
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {Object.entries(operations).map(([opKey, op]: [string, any]) => (
+                <div key={opKey} className="border border-gray-300 dark:border-gray-600 rounded p-2 bg-gray-50 dark:bg-gray-900/50">
+                  <div className="flex items-start justify-between mb-2">
+                    <input
+                      type="text"
+                      value={opKey}
+                      onChange={(e) => updateOperationKey(opKey, e.target.value)}
+                      placeholder="Operation key"
+                      className="flex-1 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs font-mono mr-2"
+                    />
+                    <button
+                      onClick={() => deleteOperation(opKey)}
+                      className="px-1.5 py-0.5 text-xs bg-red-500 hover:bg-red-600 text-white rounded"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {/* Operation Type */}
+                  <div className="mb-2">
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Type
+                    </label>
+                    <select
+                      value={op.type || "process"}
+                      onChange={(e) => updateOperation(opKey, { ...op, type: e.target.value })}
+                      className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+                    >
+                      <option value="process">Process</option>
+                      <option value="select">Select</option>
+                    </select>
+                  </div>
+
+                  {/* Prompt */}
+                  <div className="mb-2">
+                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Prompt <span className="text-red-500">*</span>
+                    </label>
+                    <textarea
+                      value={op.prompt || ""}
+                      onChange={(e) => updateOperation(opKey, { ...op, prompt: e.target.value })}
+                      placeholder="Enter prompt for this operation"
+                      className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+                      rows={2}
+                    />
+                  </div>
+
+                  {/* Options (for select type) */}
+                  {op.type === "select" && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        Options <span className="text-red-500">*</span>
+                      </label>
+                      <textarea
+                        value={(op.options || []).join("\n")}
+                        onChange={(e) => {
+                          const options = e.target.value.split("\n").filter(o => o.trim());
+                          updateOperation(opKey, { ...op, options });
+                        }}
+                        placeholder="Enter options, one per line"
+                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+                        rows={3}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+              
+              {Object.keys(operations).length === 0 && (
+                <div className="text-xs text-gray-500 dark:text-gray-400 italic text-center py-4">
+                  No operations yet. Click "Add" to create one.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Model (optional) */}
+          {schema.properties.model && (
+            <div>
+              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
+                Model
+              </label>
+              <input
+                type="text"
+                value={props.model || schema.properties.model.default || "google/gemini-2.5-flash-lite"}
+                onChange={(e) => updateProp("model", e.target.value)}
+                className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+                placeholder="google/gemini-2.5-flash-lite"
+              />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Standard prop editor for other components
     return (
       <div className="space-y-2">
         {Object.entries(schema.properties).map(([key, prop]: [string, any]) => {
