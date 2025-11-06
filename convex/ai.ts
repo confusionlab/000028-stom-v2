@@ -2,6 +2,7 @@ import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateObject, generateText } from "ai";
+import { z } from "zod";
 
 // System prompt templates
 const AI_PROCESS_SYSTEM_PROMPT = `You are a helpful AI assistant that processes user input and provides useful responses.
@@ -85,11 +86,50 @@ export const processAI = action({
       if (args.outputSchema) {
         // Generate structured output
         console.log("[ PIPELINE ] Convex AI generating structured output");
+
+        // Convert plain JSON schema from client to a Zod schema that generateObject expects
+        let zodSchema: any;
+        const s: any = args.outputSchema;
+        if (s && s.type === "object" && s.properties && typeof s.properties === "object") {
+          const shape: Record<string, any> = {};
+          for (const [key, prop] of Object.entries(s.properties)) {
+            const p: any = prop;
+            if (p && Array.isArray(p.enum) && p.enum.length > 0) {
+              // Select operation → enum of allowed options
+              // Cast to [string, ...string[]] to satisfy z.enum typing
+              const values = p.enum as string[];
+              // When enum has duplicates or empty, z.enum will throw; ensure unique and non-empty
+              const uniqueValues = Array.from(new Set(values));
+              if (uniqueValues.length === 0) {
+                shape[key] = z.string();
+              } else {
+                shape[key] = z.enum(uniqueValues as [string, ...string[]]);
+              }
+            } else {
+              // Process operation → free-form string
+              shape[key] = z.string();
+            }
+          }
+          zodSchema = z.object(shape);
+        } else if (s && s.type === "string") {
+          zodSchema = z.string();
+        } else {
+          // Fallback: if schema is not recognized, request plain text instead
+          console.warn("[ PIPELINE ] Unrecognized outputSchema, falling back to text generation");
+          const result = await generateText({
+            model,
+            system: systemPrompt,
+            prompt: userPrompt,
+          });
+          console.log("[ PIPELINE ] Convex AI text output (fallback) completed");
+          return { rawText: result.text, json: null };
+        }
+
         const result = await generateObject({
           model,
           system: systemPrompt,
           prompt: userPrompt,
-          schema: args.outputSchema,
+          schema: zodSchema,
         });
 
         console.log("[ PIPELINE ] Convex AI structured output completed");
