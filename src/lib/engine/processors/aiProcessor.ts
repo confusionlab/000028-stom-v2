@@ -124,6 +124,43 @@ export class AIProcessor implements AIProcessorInterface {
       console.log("[ PIPELINE ] AIProcessor enqueuing (blocked):", nodeInstanceId, "write-data-id:", writeDataId);
       // Queue with pending status
       this.queueOrder++;
+      
+      // Build request (handle ai-modular specially)
+      const isModular = node.component.startsWith("ai-modular@");
+      let userPrompt = resolvedProps.userPrompt || "";
+      let systemPromptTemplate = resolvedProps.systemPromptTemplate || "process";
+      let vars = { ...(resolvedProps.vars || {}) };
+      
+      if (isModular) {
+        systemPromptTemplate = "ai-modular";
+        const context = resolvedProps.context || "";
+        const operations = resolvedProps.operations || {};
+        
+        let promptParts = [];
+        if (context) {
+          promptParts.push(`Context:\n${context}`);
+        }
+        
+        promptParts.push("\nOperations to perform:");
+        
+        for (const [key, op] of Object.entries(operations)) {
+          const operation = op as any;
+          if (operation.type === "select") {
+            promptParts.push(`\n- ${key} (SELECT): ${operation.prompt}`);
+            promptParts.push(`  Options: ${operation.options.map((opt: string, idx: number) => `${idx + 1}. ${opt}`).join(", ")}`);
+          } else if (operation.type === "process") {
+            promptParts.push(`\n- ${key} (PROCESS): ${operation.prompt}`);
+          }
+        }
+        
+        promptParts.push("\n\nReturn a JSON object with keys matching each operation name (the keys listed above).");
+        userPrompt = promptParts.join("\n");
+      } else {
+        if (resolvedProps.options && Array.isArray(resolvedProps.options)) {
+          vars.options = resolvedProps.options;
+        }
+      }
+      
       const queueEntry = {
         "node-instance-id": nodeInstanceId,
         status: "pending",
@@ -133,15 +170,9 @@ export class AIProcessor implements AIProcessorInterface {
           type: "ai",
           timestamp: new Date().toISOString(),
           request: {
-            "user-prompt": resolvedProps.userPrompt || "",
-            "system-prompt-template": resolvedProps.systemPromptTemplate || "process",
-            vars: (() => {
-              const vars = { ...(resolvedProps.vars || {}) };
-              if (resolvedProps.options && Array.isArray(resolvedProps.options)) {
-                vars.options = resolvedProps.options;
-              }
-              return vars;
-            })(),
+            "user-prompt": userPrompt,
+            "system-prompt-template": systemPromptTemplate,
+            vars: vars,
             model: resolvedProps.model || "google/gemini-2.5-flash-lite",
             "write-data-id": writeDataId || undefined,
           },
@@ -212,10 +243,72 @@ export class AIProcessor implements AIProcessorInterface {
 
     console.log("[ PIPELINE ] AIProcessor executing AI action:", nodeInstanceId);
 
-    // Build vars object - include options for ai-select components
-    const vars = { ...(props.vars || {}) };
-    if (props.options && Array.isArray(props.options)) {
-      vars.options = props.options;
+    // Check if this is ai-modular component
+    const isModular = node.component.startsWith("ai-modular@");
+    
+    let userPrompt = props.userPrompt || "";
+    let systemPromptTemplate = props.systemPromptTemplate || "process";
+    let vars = { ...(props.vars || {}) };
+    let outputSchema = props.outputSchema;
+
+    // Handle ai-modular component
+    if (isModular) {
+      systemPromptTemplate = "ai-modular";
+      const context = props.context || "";
+      const operations = props.operations || {};
+      
+      // Build combined user prompt
+      let promptParts = [];
+      if (context) {
+        promptParts.push(`Context:\n${context}`);
+      }
+      
+      promptParts.push("\nOperations to perform:");
+      
+      // Build output schema dynamically from operations
+      const outputSchemaProperties: any = {};
+      
+      for (const [key, op] of Object.entries(operations)) {
+        const operation = op as any;
+        if (operation.type === "select") {
+          promptParts.push(`\n- ${key} (SELECT): ${operation.prompt}`);
+          promptParts.push(`  Options: ${operation.options.map((opt: string, idx: number) => `${idx + 1}. ${opt}`).join(", ")}`);
+          outputSchemaProperties[key] = {
+            type: "string",
+            description: `Selected option for ${key}. Must be one of: ${operation.options.join(", ")}`,
+            enum: operation.options
+          };
+        } else if (operation.type === "process") {
+          promptParts.push(`\n- ${key} (PROCESS): ${operation.prompt}`);
+          outputSchemaProperties[key] = {
+            type: "string",
+            description: `Processed output for ${key}`
+          };
+        }
+      }
+      
+      promptParts.push("\n\nReturn a JSON object with keys matching each operation name (the keys listed above).");
+      
+      userPrompt = promptParts.join("\n");
+      
+      // Build output schema
+      outputSchema = {
+        type: "object",
+        properties: outputSchemaProperties,
+        required: Object.keys(outputSchemaProperties),
+        additionalProperties: false
+      };
+      
+      console.log("[ PIPELINE ] AIProcessor ai-modular setup:", {
+        contextLength: context.length,
+        operationCount: Object.keys(operations).length,
+        outputSchemaKeys: Object.keys(outputSchemaProperties)
+      });
+    } else {
+      // Standard AI components (ai-process, ai-select)
+      if (props.options && Array.isArray(props.options)) {
+        vars.options = props.options;
+      }
     }
 
     // Mark as processing
@@ -223,8 +316,8 @@ export class AIProcessor implements AIProcessorInterface {
       type: "ai" as const,
       timestamp: new Date().toISOString(),
       request: {
-        "user-prompt": props.userPrompt || "",
-        "system-prompt-template": props.systemPromptTemplate || "process",
+        "user-prompt": userPrompt,
+        "system-prompt-template": systemPromptTemplate,
         vars: vars,
         model: props.model || "google/gemini-2.5-flash-lite",
         "write-data-id": node["write-data-id"] || undefined,
@@ -255,7 +348,6 @@ export class AIProcessor implements AIProcessorInterface {
 
     try {
       // Call AI action - convert kebab-case to camelCase for Convex action
-      const outputSchema = props.outputSchema;
       const response = await this.aiAction({
         request: {
           userPrompt: action.request["user-prompt"],

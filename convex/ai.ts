@@ -14,10 +14,29 @@ Your task is to analyze the user's input and select the most appropriate option 
 
 IMPORTANT: You must return ONLY the selected option string. Do not include any descriptions, explanations, or additional text. Do not format the output in any way. Do not bold, italic, or underline the selected option. Just return plain text. Return just the option string that matches one of the provided options exactly.`;
 
+const AI_MODULAR_SYSTEM_PROMPT = `You are a helpful AI assistant that performs multiple operations in a single request.
+
+You will receive:
+1. Context text to analyze
+2. Multiple operations to perform, each with a key/name
+
+For each operation:
+- If it's a "select" operation: Choose ONE option from the provided list and return that exact option string
+- If it's a "process" operation: Generate appropriate output based on the prompt
+
+You must return a JSON object where each key matches an operation name, and the value is the result for that operation.
+
+IMPORTANT: 
+- Return only valid JSON
+- For select operations, return the exact option string (must match one of the provided options)
+- For process operations, return appropriate processed output
+- Do not include any explanations, descriptions, or additional text outside the JSON`;
+
 // System prompt template lookup
 const SYSTEM_PROMPT_TEMPLATES: Record<string, string> = {
   "ai-process": AI_PROCESS_SYSTEM_PROMPT,
   "ai-select": AI_SELECT_SYSTEM_PROMPT,
+  "ai-modular": AI_MODULAR_SYSTEM_PROMPT,
 };
 
 /**
