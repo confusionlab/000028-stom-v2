@@ -721,23 +721,12 @@ export default function EditorPage() {
   const [branchDefaultDropdownOpen, setBranchDefaultDropdownOpen] = useState(false);
   const [showDataTable, setShowDataTable] = useState(false);
   const reactFlowInstanceRef = React.useRef<any>(null);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; nodeIds: NodeId[] } | null>(null);
+  
+  // Track selected nodes for auto arrange button
+  const selectedNodeIds = useMemo(() => {
+    return nodes.filter((n) => n.selected).map((n) => n.id);
+  }, [nodes]);
 
-  // Prevent browser context menu on ReactFlow container
-  useEffect(() => {
-    const handleContextMenu = (e: MouseEvent) => {
-      // Check if the click is within the ReactFlow container
-      const reactFlowContainer = document.querySelector('.react-flow');
-      if (reactFlowContainer && e.target instanceof Element && reactFlowContainer.contains(e.target)) {
-        e.preventDefault();
-      }
-    };
-
-    document.addEventListener('contextmenu', handleContextMenu);
-    return () => {
-      document.removeEventListener('contextmenu', handleContextMenu);
-    };
-  }, []);
 
   // Fetch templates and components on mount
   useEffect(() => {
@@ -1099,37 +1088,7 @@ export default function EditorPage() {
     setSelectedNode(null);
     setSelectedEdge(null);
     setIsEditing(false);
-    setContextMenu(null);
   }, []);
-
-  // Handle node context menu
-  const onNodeContextMenu = useCallback((event: React.MouseEvent, node: Node) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const selectedNodes = nodes.filter((n) => n.selected);
-    // If there are selected nodes, use those; otherwise use the clicked node
-    const nodeIds = selectedNodes.length > 0 ? selectedNodes.map((n) => n.id) : [node.id];
-    
-    setContextMenu({
-      x: event.clientX,
-      y: event.clientY,
-      nodeIds,
-    });
-  }, [nodes]);
-
-  // Handle pane context menu
-  const onPaneContextMenu = useCallback((event: React.MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const selectedNodes = nodes.filter((n) => n.selected);
-    if (selectedNodes.length > 0) {
-      setContextMenu({
-        x: event.clientX,
-        y: event.clientY,
-        nodeIds: selectedNodes.map((n) => n.id),
-      });
-    }
-  }, [nodes]);
 
   // Update node data
   const updateNodeData = useCallback((updates: Partial<CustomNodeData>) => {
@@ -1450,7 +1409,7 @@ export default function EditorPage() {
     });
 
     // Calculate positions
-    const VERTICAL_SPACING = 200;
+    const VERTICAL_GAP = 50; // Gap between nodes
     const HORIZONTAL_SPACING = 300;
     const START_X = 250;
     const START_Y = 50;
@@ -1460,9 +1419,21 @@ export default function EditorPage() {
     // Sort levels
     const sortedLevels = Array.from(levelGroups.keys()).sort((a, b) => a - b);
 
+    // Track cumulative Y position based on node heights
+    let currentY = START_Y;
+
     sortedLevels.forEach((level) => {
       const nodesInLevel = levelGroups.get(level) || [];
-      const y = START_Y + level * VERTICAL_SPACING;
+      
+      // Find the maximum height of nodes in this level
+      let maxHeightInLevel = 0;
+      nodesInLevel.forEach((nodeId) => {
+        const node = nodes.find((n) => n.id === nodeId);
+        if (node) {
+          const nodeHeight = node.height || 150; // Default height if not available
+          maxHeightInLevel = Math.max(maxHeightInLevel, nodeHeight);
+        }
+      });
       
       // Calculate horizontal positions with even distribution
       const nodeCount = nodesInLevel.length;
@@ -1472,9 +1443,12 @@ export default function EditorPage() {
       nodesInLevel.forEach((nodeId, index) => {
         newPositions.set(nodeId, {
           x: startX + index * HORIZONTAL_SPACING,
-          y,
+          y: currentY,
         });
       });
+      
+      // Move to next level: current Y + max height in this level + gap
+      currentY += maxHeightInLevel + VERTICAL_GAP;
     });
 
     // Update node positions
@@ -1491,7 +1465,6 @@ export default function EditorPage() {
       })
     );
 
-    setContextMenu(null);
   }, [nodes, edges, firstNodeId, setNodes]);
 
   // Get components for a node type
@@ -1845,8 +1818,6 @@ export default function EditorPage() {
             onEdgeClick={onEdgeClick}
             onNodeClick={onNodeClick}
             onPaneClick={onPaneClick}
-            onNodeContextMenu={onNodeContextMenu}
-            onPaneContextMenu={onPaneContextMenu}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             connectionLineComponent={FloatingConnectionLine}
@@ -1891,6 +1862,18 @@ export default function EditorPage() {
         <div className="absolute bottom-4 left-4 bg-blue-500 text-white px-3 py-2 rounded-md shadow-lg z-10 text-sm font-inter">
           <span className="font-semibold">First Node:</span>{" "}
           <span className="font-mono">{firstNodeId}</span>
+        </div>
+      )}
+
+      {/* Auto Arrange Button */}
+      {selectedNodeIds.length > 0 && (
+        <div className="absolute bottom-4 left-4 z-10" style={{ marginTop: firstNodeId ? '60px' : '0' }}>
+          <button
+            onClick={() => autoArrangeNodes(selectedNodeIds)}
+            className="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-md shadow-lg text-sm font-medium transition-colors font-inter"
+          >
+            Auto Arrange ({selectedNodeIds.length} node{selectedNodeIds.length !== 1 ? 's' : ''})
+          </button>
         </div>
       )}
 
@@ -2846,36 +2829,6 @@ export default function EditorPage() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Context Menu */}
-      {contextMenu && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setContextMenu(null)}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              setContextMenu(null);
-            }}
-          />
-          <div
-            className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl py-2 min-w-[200px]"
-            style={{
-              left: `${Math.min(contextMenu.x, window.innerWidth - 220)}px`,
-              top: `${Math.min(contextMenu.y, window.innerHeight - 60)}px`,
-            }}
-          >
-            <button
-              onClick={() => {
-                autoArrangeNodes(contextMenu.nodeIds);
-              }}
-              className="w-full text-left px-4 py-2 text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-            >
-              Auto Arrange ({contextMenu.nodeIds.length} node{contextMenu.nodeIds.length !== 1 ? 's' : ''})
-            </button>
-          </div>
-        </>
       )}
     </div>
   );
