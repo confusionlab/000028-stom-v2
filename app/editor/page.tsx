@@ -20,6 +20,7 @@ import {
 } from "reactflow";
 import "reactflow/dist/style.css";
 import type { NodeMap, NodeObject, NodeId, NodeType, BranchSwitch } from "@/lib/types";
+import { extractDataIds } from "@/lib/data/dataDependencyHelper";
 
 interface Template {
   id: string;
@@ -718,6 +719,8 @@ export default function EditorPage() {
   const [branchCaseDropdowns, setBranchCaseDropdowns] = useState<Record<string, boolean>>({});
   const [branchDefaultSearch, setBranchDefaultSearch] = useState("");
   const [branchDefaultDropdownOpen, setBranchDefaultDropdownOpen] = useState(false);
+  const [showDataTable, setShowDataTable] = useState(false);
+  const reactFlowInstanceRef = React.useRef<any>(null);
 
   // Fetch templates and components on mount
   useEffect(() => {
@@ -1276,6 +1279,47 @@ export default function EditorPage() {
     return components.filter((c) => c["node-types"].includes(nodeType));
   }, [components]);
 
+  // Analyze data-ids: created by and read by which nodes
+  const analyzeDataIds = useMemo(() => {
+    const dataMap = new Map<string, { createdBy: NodeId; readBy: Set<NodeId> }>();
+    
+    // First pass: find all nodes that create data
+    nodes.forEach((node) => {
+      const data = node.data as CustomNodeData;
+      if (data.writeDataId) {
+        dataMap.set(data.writeDataId, {
+          createdBy: data.nodeId,
+          readBy: new Set(),
+        });
+      }
+    });
+    
+    // Second pass: find all nodes that read data
+    nodes.forEach((node) => {
+      const data = node.data as CustomNodeData;
+      const readDataIds = extractDataIds(data.props);
+      
+      readDataIds.forEach((dataId) => {
+        if (dataMap.has(dataId)) {
+          dataMap.get(dataId)!.readBy.add(data.nodeId);
+        } else {
+          // Data-id is read but never created (orphaned reference)
+          dataMap.set(dataId, {
+            createdBy: "" as NodeId,
+            readBy: new Set([data.nodeId]),
+          });
+        }
+      });
+    });
+    
+    // Convert to array for easier rendering
+    return Array.from(dataMap.entries()).map(([dataId, info]) => ({
+      dataId,
+      createdBy: info.createdBy,
+      readBy: Array.from(info.readBy),
+    })).sort((a, b) => a.dataId.localeCompare(b.dataId));
+  }, [nodes]);
+
   // Render props editor based on schema
   const renderPropsEditor = (props: Record<string, any>, schema: any, onChange: (props: Record<string, any>) => void) => {
     if (!schema || !schema.properties) {
@@ -1443,6 +1487,12 @@ export default function EditorPage() {
             >
               Edit Metadata
             </button>
+            <button
+              onClick={() => setShowDataTable(true)}
+              className="px-3 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+            >
+              Data IDs
+            </button>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -1514,6 +1564,9 @@ export default function EditorPage() {
             fitView
             deleteKeyCode={["Delete", "Backspace"]}
             multiSelectionKeyCode={["Meta", "Control"]}
+            onInit={(instance) => {
+              reactFlowInstanceRef.current = instance;
+            }}
           >
             <Background />
             <Controls />
@@ -2344,6 +2397,142 @@ export default function EditorPage() {
             >
               Delete Node
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Data IDs Table Modal */}
+      {showDataTable && (
+        <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowDataTable(false)}>
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-[90vw] max-w-4xl max-h-[90vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+                Data IDs Analysis
+              </h2>
+              <button
+                onClick={() => setShowDataTable(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="overflow-auto flex-1 p-4">
+              {analyzeDataIds.length === 0 ? (
+                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  No data IDs found in this template.
+                </div>
+              ) : (
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="border-b border-gray-200 dark:border-gray-700">
+                      <th className="text-left p-3 font-semibold text-gray-900 dark:text-gray-100">Data ID</th>
+                      <th className="text-left p-3 font-semibold text-gray-900 dark:text-gray-100">Created By</th>
+                      <th className="text-left p-3 font-semibold text-gray-900 dark:text-gray-100">Read By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {analyzeDataIds.map((item) => {
+                      const getNodeDisplayText = (nodeId: NodeId) => {
+                        const node = nodes.find((n) => n.id === nodeId);
+                        if (!node) return nodeId;
+                        const data = node.data as CustomNodeData;
+                        return nodeId + (data.metadata?.label ? ` - ${data.metadata.label}` : "");
+                      };
+                      
+                      const getNodeType = (nodeId: NodeId): NodeType | null => {
+                        const node = nodes.find((n) => n.id === nodeId);
+                        if (!node) return null;
+                        const data = node.data as CustomNodeData;
+                        return data.nodeType;
+                      };
+                      
+                      const getNodeTypeColor = (nodeType: NodeType | null): string => {
+                        if (!nodeType) return "bg-gray-400";
+                        const colors = {
+                          display: "bg-blue-500",
+                          input: "bg-green-500",
+                          ai: "bg-purple-500",
+                          page: "bg-orange-500",
+                          branch: "bg-yellow-500",
+                        };
+                        return colors[nodeType] || "bg-gray-400";
+                      };
+                      
+                      const handleNodeClick = (nodeId: NodeId) => {
+                        const instance = reactFlowInstanceRef.current;
+                        if (instance) {
+                          const node = instance.getNode(nodeId);
+                          if (node) {
+                            instance.fitView({
+                              nodes: [{ id: nodeId }],
+                              padding: 0.2,
+                              duration: 500,
+                            });
+                            setSelectedNode(node);
+                            setIsEditing(true);
+                            setShowDataTable(false);
+                          }
+                        }
+                      };
+                      
+                      return (
+                        <tr key={item.dataId} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900/50">
+                          <td className="p-3">
+                            <code className="text-sm font-mono text-gray-900 dark:text-gray-100 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
+                              {item.dataId}
+                            </code>
+                          </td>
+                          <td className="p-3">
+                            {item.createdBy ? (
+                              <button
+                                onClick={() => handleNodeClick(item.createdBy)}
+                                className="text-sm text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-2 group"
+                              >
+                                <span className={`w-3 h-3 rounded-full ${getNodeTypeColor(getNodeType(item.createdBy))}`}></span>
+                                <span className="group-hover:underline">
+                                  {getNodeDisplayText(item.createdBy)}
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="text-sm text-red-500 dark:text-red-400 italic">
+                                Not created
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            {item.readBy.length > 0 ? (
+                              <div className="flex flex-col gap-1">
+                                {item.readBy.map((nodeId) => {
+                                  const nodeType = getNodeType(nodeId);
+                                  return (
+                                    <button
+                                      key={nodeId}
+                                      onClick={() => handleNodeClick(nodeId)}
+                                      className="text-sm text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-2 group text-left"
+                                    >
+                                      <span className={`w-3 h-3 rounded-full ${getNodeTypeColor(nodeType)}`}></span>
+                                      <span className="group-hover:underline">
+                                        {getNodeDisplayText(nodeId)}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <span className="text-sm text-gray-400 dark:text-gray-500 italic">
+                                Not read
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </div>
         </div>
       )}

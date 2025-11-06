@@ -1,0 +1,424 @@
+{
+  "node-map-id": "morning-reflection-1",
+  "first-node": "node-greeting",
+  "nodes": {
+    "node-greeting": {
+      "node-id": "node-greeting",
+      "node-type": "display",
+      "component": "text-heading",
+      "component-version": "1.0.0",
+      "props": {
+        "heading": "Good morning!"
+      },
+      "next-node": "node-feeling",
+      "metadata": {
+        "label": "Greeting"
+      }
+    },
+    "node-feeling": {
+      "node-id": "node-feeling",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "How are you feeling?"
+      },
+      "write-data-id": "feeling",
+      "next-node": "node-residue",
+      "metadata": {
+        "label": "Feeling Question"
+      }
+    },
+    "node-residue": {
+      "node-id": "node-residue",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "Do you feel any residue of yesterday?"
+      },
+      "write-data-id": "residue",
+      "next-node": "node-evaluate-residue",
+      "metadata": {
+        "label": "Residue Question"
+      }
+    },
+    "node-evaluate-residue": {
+      "node-id": "node-evaluate-residue",
+      "node-type": "ai",
+      "component": "ai-select",
+      "component-version": "1.0.0",
+      "props": {
+        "userPrompt": "Based on the user's response about feeling residue from yesterday, classify whether their overall feeling is 'good' or 'bad'. Response: ${residue.last.value}",
+        "systemPromptTemplate": "ai-select",
+        "options": [
+          "good",
+          "bad"
+        ],
+        "model": "google/gemini-2.5-flash-lite"
+      },
+      "write-data-id": "residue-sentiment",
+      "next-node": "node-branch-residue",
+      "metadata": {
+        "label": "Evaluate Residue"
+      }
+    },
+    "node-branch-residue": {
+      "node-id": "node-branch-residue",
+      "node-type": "branch",
+      "component": "branch",
+      "component-version": "1.0.0",
+      "props": {
+        "switch": {
+          "var": "residue-sentiment.last",
+          "cases": [
+            {
+              "value": "good",
+              "to": "node-good-carry-on"
+            },
+            {
+              "value": "bad",
+              "to": "node-bad-fresh-start"
+            }
+          ],
+          "default": "node-bad-fresh-start"
+        }
+      },
+      "metadata": {
+        "label": "Branch on Residue"
+      }
+    },
+    "node-good-carry-on": {
+      "node-id": "node-good-carry-on",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "How can you carry on that [good thing] and grow it further?"
+      },
+      "write-data-id": "carry-on",
+      "next-node": "node-pattern",
+      "metadata": {
+        "label": "Good Path"
+      }
+    },
+    "node-bad-fresh-start": {
+      "node-id": "node-bad-fresh-start",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "If you woke up completely untethered by your past—if you woke up completely fresh—what kind of day would you want to live?"
+      },
+      "write-data-id": "fresh-start",
+      "next-node": "node-nothing-stopping",
+      "metadata": {
+        "label": "Bad Path - Fresh Start"
+      }
+    },
+    "node-nothing-stopping": {
+      "node-id": "node-nothing-stopping",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "What's stopping you? Nothing."
+      },
+      "next-node": "node-pattern",
+      "metadata": {
+        "label": "Nothing Stopping"
+      }
+    },
+    "node-pattern": {
+      "node-id": "node-pattern",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's a pattern of mind or behavior that you're noticing these days?"
+      },
+      "write-data-id": "pattern",
+      "next-node": "node-evaluate-pattern",
+      "metadata": {
+        "label": "Pattern Question"
+      }
+    },
+    "node-evaluate-pattern": {
+      "node-id": "node-evaluate-pattern",
+      "node-type": "ai",
+      "component": "ai-select",
+      "component-version": "1.0.0",
+      "props": {
+        "userPrompt": "Based on the user's response about patterns they're noticing, classify whether the pattern is 'good' or 'bad'. Response: ${pattern.last.value}",
+        "systemPromptTemplate": "ai-select",
+        "options": [
+          "good",
+          "bad"
+        ],
+        "model": "google/gemini-2.5-flash-lite"
+      },
+      "write-data-id": "pattern-sentiment",
+      "next-node": "node-branch-pattern",
+      "metadata": {
+        "label": "Evaluate Pattern"
+      }
+    },
+    "node-branch-pattern": {
+      "node-id": "node-branch-pattern",
+      "node-type": "branch",
+      "component": "branch",
+      "component-version": "1.0.0",
+      "props": {
+        "switch": {
+          "var": "pattern-sentiment.last",
+          "cases": [
+            {
+              "value": "good",
+              "to": "node-build-pattern"
+            },
+            {
+              "value": "bad",
+              "to": "node-break-pattern"
+            }
+          ],
+          "default": "node-break-pattern"
+        }
+      },
+      "metadata": {
+        "label": "Branch on Pattern"
+      }
+    },
+    "node-build-pattern": {
+      "node-id": "node-build-pattern",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "How do you want to build on top of it?"
+      },
+      "write-data-id": "build-pattern",
+      "next-node": "node-procrastinating",
+      "metadata": {
+        "label": "Build Pattern"
+      }
+    },
+    "node-break-pattern": {
+      "node-id": "node-break-pattern",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "How might you break the pattern?"
+      },
+      "write-data-id": "break-pattern",
+      "next-node": "node-procrastinating",
+      "metadata": {
+        "label": "Break Pattern"
+      }
+    },
+    "node-procrastinating": {
+      "node-id": "node-procrastinating",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's one thing you've been procrastinating or neglecting?"
+      },
+      "write-data-id": "procrastinating",
+      "next-node": "node-what-stopping",
+      "metadata": {
+        "label": "Procrastinating Question"
+      }
+    },
+    "node-what-stopping": {
+      "node-id": "node-what-stopping",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's stopping you from doing it?"
+      },
+      "write-data-id": "stopping",
+      "next-node": "node-just-do-it",
+      "metadata": {
+        "label": "What's Stopping"
+      }
+    },
+    "node-just-do-it": {
+      "node-id": "node-just-do-it",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "How might you just do it today?"
+      },
+      "write-data-id": "just-do-it",
+      "next-node": "node-challenge",
+      "metadata": {
+        "label": "Just Do It"
+      }
+    },
+    "node-challenge": {
+      "node-id": "node-challenge",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's the biggest challenge you anticipate as you go about your day?"
+      },
+      "write-data-id": "challenge",
+      "next-node": "node-prepare",
+      "metadata": {
+        "label": "Challenge Question"
+      }
+    },
+    "node-prepare": {
+      "node-id": "node-prepare",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "How can you prepare for it?"
+      },
+      "write-data-id": "prepare",
+      "next-node": "node-well-spent",
+      "metadata": {
+        "label": "Prepare Question"
+      }
+    },
+    "node-well-spent": {
+      "node-id": "node-well-spent",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's one thing you can do that would make today a day well spent?"
+      },
+      "write-data-id": "well-spent",
+      "next-node": "node-grateful",
+      "metadata": {
+        "label": "Well Spent Question"
+      }
+    },
+    "node-grateful": {
+      "node-id": "node-grateful",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's one thing you're grateful for?"
+      },
+      "write-data-id": "grateful",
+      "next-node": "node-title-day",
+      "metadata": {
+        "label": "Grateful Question"
+      }
+    },
+    "node-title-day": {
+      "node-id": "node-title-day",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "Title your day."
+      },
+      "write-data-id": "day-title",
+      "metadata": {
+        "label": "Title Day"
+      }
+    }
+  },
+  "metadata": {
+    "title": "Morning Reflection",
+    "version": "1.0.0",
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "editor": {
+      "positions": {
+        "node-greeting": {
+          "x": 264,
+          "y": -424
+        },
+        "node-feeling": {
+          "x": 284,
+          "y": -98
+        },
+        "node-residue": {
+          "x": 276,
+          "y": 226
+        },
+        "node-evaluate-residue": {
+          "x": 260,
+          "y": 540
+        },
+        "node-branch-residue": {
+          "x": 210,
+          "y": 1018
+        },
+        "node-good-carry-on": {
+          "x": 18.05158667882631,
+          "y": 1593.2315898175418
+        },
+        "node-bad-fresh-start": {
+          "x": 423.3068250729897,
+          "y": 1465.5690479927043
+        },
+        "node-nothing-stopping": {
+          "x": 412,
+          "y": 1822
+        },
+        "node-pattern": {
+          "x": 284.6695263503886,
+          "y": 2081.0112740511345
+        },
+        "node-evaluate-pattern": {
+          "x": 256.3933343795718,
+          "y": 2420.486828211705
+        },
+        "node-branch-pattern": {
+          "x": 231.1520650365107,
+          "y": 2899.779684233592
+        },
+        "node-build-pattern": {
+          "x": 100.66952635038862,
+          "y": 3306.524445839429
+        },
+        "node-break-pattern": {
+          "x": 409.63460372263285,
+          "y": 3317.962382372276
+        },
+        "node-procrastinating": {
+          "x": 249.99032047448063,
+          "y": 3694.969366897827
+        },
+        "node-what-stopping": {
+          "x": 160.3417477007455,
+          "y": 4071.203651715336
+        },
+        "node-just-do-it": {
+          "x": 104,
+          "y": 4408
+        },
+        "node-challenge": {
+          "x": 104,
+          "y": 4760
+        },
+        "node-prepare": {
+          "x": 122,
+          "y": 5126
+        },
+        "node-well-spent": {
+          "x": 158,
+          "y": 5502
+        },
+        "node-grateful": {
+          "x": 174,
+          "y": 5817.2
+        },
+        "node-title-day": {
+          "x": 172,
+          "y": 6134
+        }
+      }
+    }
+  }
+}
