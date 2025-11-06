@@ -1399,7 +1399,41 @@ export default function EditorPage() {
       }
     });
 
-    // Group nodes by level
+    // Enforce merge positioning: any node with multiple incoming edges must be
+    // placed below all of its predecessors (i.e., below the deepest sibling branch)
+    const predecessorsMap = new Map<NodeId, NodeId[]>();
+    adjacencyMap.forEach((neighbors, fromId) => {
+      neighbors.forEach((toId) => {
+        if (!predecessorsMap.has(toId)) predecessorsMap.set(toId, []);
+        predecessorsMap.get(toId)!.push(fromId);
+      });
+    });
+
+    // Topological adjustment pass (Kahn) to ensure level(node) >= max(level(pred)) + 1
+    const inDegCopy = new Map(inDegreeMap);
+    const topoQueue2: NodeId[] = [];
+    inDegCopy.forEach((deg, id) => {
+      if ((deg || 0) === 0) topoQueue2.push(id);
+    });
+
+    while (topoQueue2.length > 0) {
+      const id = topoQueue2.shift()!;
+      const preds = predecessorsMap.get(id) || [];
+      if (preds.length > 0) {
+        const maxPredLevel = Math.max(...preds.map((pid) => levelMap.get(pid) ?? 0));
+        const desiredLevel = maxPredLevel + 1;
+        if ((levelMap.get(id) ?? 0) < desiredLevel) {
+          levelMap.set(id, desiredLevel);
+        }
+      }
+      const neighbors = adjacencyMap.get(id) || [];
+      neighbors.forEach((n) => {
+        inDegCopy.set(n, (inDegCopy.get(n) || 0) - 1);
+        if ((inDegCopy.get(n) || 0) === 0) topoQueue2.push(n);
+      });
+    }
+
+    // Group nodes by adjusted levels
     const levelGroups = new Map<number, NodeId[]>();
     levelMap.forEach((level, nodeId) => {
       if (!levelGroups.has(level)) {
