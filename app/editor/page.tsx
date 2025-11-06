@@ -721,6 +721,23 @@ export default function EditorPage() {
   const [branchDefaultDropdownOpen, setBranchDefaultDropdownOpen] = useState(false);
   const [showDataTable, setShowDataTable] = useState(false);
   const reactFlowInstanceRef = React.useRef<any>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; nodeIds: NodeId[] } | null>(null);
+
+  // Prevent browser context menu on ReactFlow container
+  useEffect(() => {
+    const handleContextMenu = (e: MouseEvent) => {
+      // Check if the click is within the ReactFlow container
+      const reactFlowContainer = document.querySelector('.react-flow');
+      if (reactFlowContainer && e.target instanceof Element && reactFlowContainer.contains(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener('contextmenu', handleContextMenu);
+    return () => {
+      document.removeEventListener('contextmenu', handleContextMenu);
+    };
+  }, []);
 
   // Fetch templates and components on mount
   useEffect(() => {
@@ -1062,17 +1079,57 @@ export default function EditorPage() {
 
   // Handle node selection
   const onNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
+    // Shift-click for multi-select
+    if (event.shiftKey) {
+      // Toggle selection state
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === node.id ? { ...n, selected: !n.selected } : n
+        )
+      );
+    }
+    // Always update selectedNode for editing panel
     setSelectedNode(node);
     setSelectedEdge(null);
     setIsEditing(true);
-  }, []);
+  }, [setNodes]);
 
   // Handle pane click to deselect
   const onPaneClick = useCallback(() => {
     setSelectedNode(null);
     setSelectedEdge(null);
     setIsEditing(false);
+    setContextMenu(null);
   }, []);
+
+  // Handle node context menu
+  const onNodeContextMenu = useCallback((event: React.MouseEvent, node: Node) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const selectedNodes = nodes.filter((n) => n.selected);
+    // If there are selected nodes, use those; otherwise use the clicked node
+    const nodeIds = selectedNodes.length > 0 ? selectedNodes.map((n) => n.id) : [node.id];
+    
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      nodeIds,
+    });
+  }, [nodes]);
+
+  // Handle pane context menu
+  const onPaneContextMenu = useCallback((event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const selectedNodes = nodes.filter((n) => n.selected);
+    if (selectedNodes.length > 0) {
+      setContextMenu({
+        x: event.clientX,
+        y: event.clientY,
+        nodeIds: selectedNodes.map((n) => n.id),
+      });
+    }
+  }, [nodes]);
 
   // Update node data
   const updateNodeData = useCallback((updates: Partial<CustomNodeData>) => {
@@ -1273,6 +1330,169 @@ export default function EditorPage() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   }, [nodes, edges, nodeMapMetadata, originalNodeMapId, firstNodeId]);
+
+  // Auto-arrange nodes
+  const autoArrangeNodes = useCallback((nodeIdsToArrange: NodeId[]) => {
+    if (nodeIdsToArrange.length === 0) return;
+
+    // Build adjacency map
+    const adjacencyMap = new Map<NodeId, NodeId[]>();
+    const inDegreeMap = new Map<NodeId, number>();
+    
+    // Initialize all nodes
+    nodeIdsToArrange.forEach((nodeId) => {
+      adjacencyMap.set(nodeId, []);
+      inDegreeMap.set(nodeId, 0);
+    });
+
+    // Build graph from edges and node connections
+    const targetNodes = new Set(nodeIdsToArrange);
+    edges.forEach((edge) => {
+      if (targetNodes.has(edge.source) && targetNodes.has(edge.target)) {
+        const neighbors = adjacencyMap.get(edge.source) || [];
+        neighbors.push(edge.target);
+        adjacencyMap.set(edge.source, neighbors);
+        inDegreeMap.set(edge.target, (inDegreeMap.get(edge.target) || 0) + 1);
+      }
+    });
+
+    // Also check next-node connections
+    nodes.forEach((node) => {
+      if (targetNodes.has(node.id)) {
+        const data = node.data as CustomNodeData;
+        if (data.nextNode && targetNodes.has(data.nextNode) && data.nodeType !== "branch") {
+          const neighbors = adjacencyMap.get(node.id) || [];
+          if (!neighbors.includes(data.nextNode)) {
+            neighbors.push(data.nextNode);
+            adjacencyMap.set(node.id, neighbors);
+            inDegreeMap.set(data.nextNode, (inDegreeMap.get(data.nextNode) || 0) + 1);
+          }
+        }
+        
+        // Handle branch nodes
+        if (data.nodeType === "branch" && data.props.switch) {
+          const switchConfig = data.props.switch;
+          if (switchConfig.cases) {
+            switchConfig.cases.forEach((caseItem: any) => {
+              if (caseItem.to && targetNodes.has(caseItem.to)) {
+                const neighbors = adjacencyMap.get(node.id) || [];
+                if (!neighbors.includes(caseItem.to)) {
+                  neighbors.push(caseItem.to);
+                  adjacencyMap.set(node.id, neighbors);
+                  inDegreeMap.set(caseItem.to, (inDegreeMap.get(caseItem.to) || 0) + 1);
+                }
+              }
+            });
+          }
+          if (switchConfig.default && targetNodes.has(switchConfig.default)) {
+            const neighbors = adjacencyMap.get(node.id) || [];
+            if (!neighbors.includes(switchConfig.default)) {
+              neighbors.push(switchConfig.default);
+              adjacencyMap.set(node.id, neighbors);
+              inDegreeMap.set(switchConfig.default, (inDegreeMap.get(switchConfig.default) || 0) + 1);
+            }
+          }
+        }
+      }
+    });
+
+    // Find root nodes (nodes with no incoming edges in the selection)
+    const rootNodes = nodeIdsToArrange.filter((nodeId) => {
+      const inDegree = inDegreeMap.get(nodeId) || 0;
+      // Also check if it's the first node or has no incoming edges from selected nodes
+      return inDegree === 0 || nodeId === firstNodeId;
+    });
+
+    // If no root found, use first node in selection or first node overall
+    const startNode = rootNodes[0] || (firstNodeId && targetNodes.has(firstNodeId) ? firstNodeId : nodeIdsToArrange[0]);
+
+    // Calculate levels using BFS
+    const levelMap = new Map<NodeId, number>();
+    const queue: { nodeId: NodeId; level: number }[] = [{ nodeId: startNode, level: 0 }];
+    const visited = new Set<NodeId>();
+    visited.add(startNode);
+    levelMap.set(startNode, 0);
+
+    while (queue.length > 0) {
+      const { nodeId, level } = queue.shift()!;
+      const neighbors = adjacencyMap.get(nodeId) || [];
+      
+      neighbors.forEach((neighborId) => {
+        if (!visited.has(neighborId)) {
+          visited.add(neighborId);
+          levelMap.set(neighborId, level + 1);
+          queue.push({ nodeId: neighborId, level: level + 1 });
+        } else {
+          // If already visited, update level if this path is longer
+          const currentLevel = levelMap.get(neighborId) || 0;
+          if (level + 1 > currentLevel) {
+            levelMap.set(neighborId, level + 1);
+          }
+        }
+      });
+    }
+
+    // Assign levels to unvisited nodes (orphaned)
+    const maxLevel = levelMap.size > 0 ? Math.max(...Array.from(levelMap.values())) : -1;
+    nodeIdsToArrange.forEach((nodeId) => {
+      if (!levelMap.has(nodeId)) {
+        levelMap.set(nodeId, maxLevel + 1);
+      }
+    });
+
+    // Group nodes by level
+    const levelGroups = new Map<number, NodeId[]>();
+    levelMap.forEach((level, nodeId) => {
+      if (!levelGroups.has(level)) {
+        levelGroups.set(level, []);
+      }
+      levelGroups.get(level)!.push(nodeId);
+    });
+
+    // Calculate positions
+    const VERTICAL_SPACING = 200;
+    const HORIZONTAL_SPACING = 300;
+    const START_X = 250;
+    const START_Y = 50;
+
+    const newPositions = new Map<NodeId, { x: number; y: number }>();
+
+    // Sort levels
+    const sortedLevels = Array.from(levelGroups.keys()).sort((a, b) => a - b);
+
+    sortedLevels.forEach((level) => {
+      const nodesInLevel = levelGroups.get(level) || [];
+      const y = START_Y + level * VERTICAL_SPACING;
+      
+      // Calculate horizontal positions with even distribution
+      const nodeCount = nodesInLevel.length;
+      const totalWidth = (nodeCount - 1) * HORIZONTAL_SPACING;
+      const startX = START_X - totalWidth / 2;
+
+      nodesInLevel.forEach((nodeId, index) => {
+        newPositions.set(nodeId, {
+          x: startX + index * HORIZONTAL_SPACING,
+          y,
+        });
+      });
+    });
+
+    // Update node positions
+    setNodes((nds) =>
+      nds.map((node) => {
+        const newPos = newPositions.get(node.id);
+        if (newPos) {
+          return {
+            ...node,
+            position: newPos,
+          };
+        }
+        return node;
+      })
+    );
+
+    setContextMenu(null);
+  }, [nodes, edges, firstNodeId, setNodes]);
 
   // Get components for a node type
   const getComponentsForNodeType = useCallback((nodeType: NodeType) => {
@@ -1609,10 +1829,9 @@ export default function EditorPage() {
           <ReactFlow
             nodes={nodes.map((node) => ({
               ...node,
-              selected: node.id === selectedNode?.id,
               style: {
                 ...node.style,
-                border: node.id === selectedNode?.id ? "3px solid #3b82f6" : undefined,
+                border: node.selected ? "3px solid #3b82f6" : undefined,
               },
             }))}
             edges={edges.map((edge) => ({
@@ -1626,14 +1845,38 @@ export default function EditorPage() {
             onEdgeClick={onEdgeClick}
             onNodeClick={onNodeClick}
             onPaneClick={onPaneClick}
+            onNodeContextMenu={onNodeContextMenu}
+            onPaneContextMenu={onPaneContextMenu}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             connectionLineComponent={FloatingConnectionLine}
             fitView
             deleteKeyCode={["Delete", "Backspace"]}
-            multiSelectionKeyCode={["Meta", "Control"]}
+            multiSelectionKeyCode={["Shift"]}
+            selectionOnDrag={true}
+            panOnScroll={true}
+            zoomOnScroll={false}
+            panOnDrag={false}
+            zoomOnPinch={true}
+            nodesDraggable={true}
+            nodesConnectable={true}
+            elementsSelectable={true}
             onInit={(instance) => {
               reactFlowInstanceRef.current = instance;
+            }}
+            onWheel={(event) => {
+              // Cmd/Ctrl + scroll = zoom
+              if (event.metaKey || event.ctrlKey) {
+                event.preventDefault();
+                const delta = event.deltaY > 0 ? -0.1 : 0.1;
+                const instance = reactFlowInstanceRef.current;
+                if (instance) {
+                  const currentZoom = instance.getZoom();
+                  const newZoom = Math.max(0.1, Math.min(2, currentZoom + delta));
+                  instance.zoomTo(newZoom);
+                }
+              }
+              // Regular scroll = pan (handled by panOnScroll)
             }}
           >
             <Background />
@@ -2603,6 +2846,36 @@ export default function EditorPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Context Menu */}
+      {contextMenu && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setContextMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setContextMenu(null);
+            }}
+          />
+          <div
+            className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl py-2 min-w-[200px]"
+            style={{
+              left: `${Math.min(contextMenu.x, window.innerWidth - 220)}px`,
+              top: `${Math.min(contextMenu.y, window.innerHeight - 60)}px`,
+            }}
+          >
+            <button
+              onClick={() => {
+                autoArrangeNodes(contextMenu.nodeIds);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+            >
+              Auto Arrange ({contextMenu.nodeIds.length} node{contextMenu.nodeIds.length !== 1 ? 's' : ''})
+            </button>
+          </div>
+        </>
       )}
     </div>
   );
