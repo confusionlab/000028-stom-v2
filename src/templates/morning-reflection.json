@@ -338,7 +338,8 @@
             "type": "select",
             "prompt": "Are all the requirements fulfilled?",
             "options": [
-              "[yes, no]"
+              "yes",
+              "no"
             ]
           },
           "follow-up": {

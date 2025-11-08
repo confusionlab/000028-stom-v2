@@ -147,13 +147,18 @@ export class AIProcessor implements AIProcessorInterface {
           const operation = op as any;
           if (operation.type === "select") {
             promptParts.push(`\n- ${key} (SELECT): ${operation.prompt}`);
-            promptParts.push(`  Options: ${operation.options.map((opt: string, idx: number) => `${idx + 1}. ${opt}`).join(", ")}`);
+            promptParts.push(`  Available options:`);
+            operation.options.forEach((opt: string, idx: number) => {
+              promptParts.push(`    ${idx + 1}. "${opt}"`);
+            });
+            promptParts.push(`  IMPORTANT: Return the EXACT option string (one of the quoted strings above), not the number or description.`);
           } else if (operation.type === "process") {
             promptParts.push(`\n- ${key} (PROCESS): ${operation.prompt}`);
           }
         }
         
         promptParts.push("\n\nReturn a JSON object with keys matching each operation name (the keys listed above).");
+        promptParts.push("For SELECT operations, return the exact option string (must match one of the quoted options exactly).");
         userPrompt = promptParts.join("\n");
       } else {
         if (resolvedProps.options && Array.isArray(resolvedProps.options)) {
@@ -272,7 +277,11 @@ export class AIProcessor implements AIProcessorInterface {
         const operation = op as any;
         if (operation.type === "select") {
           promptParts.push(`\n- ${key} (SELECT): ${operation.prompt}`);
-          promptParts.push(`  Options: ${operation.options.map((opt: string, idx: number) => `${idx + 1}. ${opt}`).join(", ")}`);
+          promptParts.push(`  Available options:`);
+          operation.options.forEach((opt: string, idx: number) => {
+            promptParts.push(`    ${idx + 1}. "${opt}"`);
+          });
+          promptParts.push(`  IMPORTANT: Return the EXACT option string (one of the quoted strings above), not the number or description.`);
           outputSchemaProperties[key] = {
             type: "string",
             description: `Selected option for ${key}. Must be one of: ${operation.options.join(", ")}`,
@@ -288,6 +297,7 @@ export class AIProcessor implements AIProcessorInterface {
       }
       
       promptParts.push("\n\nReturn a JSON object with keys matching each operation name (the keys listed above).");
+      promptParts.push("For SELECT operations, return the exact option string (must match one of the quoted options exactly).");
       
       userPrompt = promptParts.join("\n");
       
