@@ -17,6 +17,7 @@ import type * as actionHistory from "../actionHistory.js";
 import type * as ai from "../ai.js";
 import type * as blockHistory from "../blockHistory.js";
 import type * as componentRegistry from "../componentRegistry.js";
+import type * as config from "../config.js";
 import type * as dataKV from "../dataKV.js";
 import type * as executionStates from "../executionStates.js";
 import type * as pages from "../pages.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   ai: typeof ai;
   blockHistory: typeof blockHistory;
   componentRegistry: typeof componentRegistry;
+  config: typeof config;
   dataKV: typeof dataKV;
   executionStates: typeof executionStates;
   pages: typeof pages;

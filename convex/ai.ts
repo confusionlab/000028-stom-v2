@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateObject, generateText } from "ai";
 import { z } from "zod";
+import { DEFAULT_AI_MODEL } from "./config";
 
 // System prompt templates
 const AI_PROCESS_SYSTEM_PROMPT = `You are a helpful AI assistant that processes user input and provides useful responses.
@@ -60,7 +61,7 @@ export const processAI = action({
     outputSchema: v.optional(v.any()),
   },
   handler: async (ctx, args) => {
-    console.log("[ PIPELINE ] Convex AI action called, model:", args.request.model || "openai/google/gemini-2.5-flash-lite");
+    console.log("[ PIPELINE ] Convex AI action called, model:", args.request.model || DEFAULT_AI_MODEL);
     
     // Resolve system prompt template key to actual prompt text
     const systemPrompt = resolveSystemPrompt(args.request.systemPromptTemplate);
@@ -80,7 +81,7 @@ export const processAI = action({
     const openrouter = createOpenRouter({
       apiKey: process.env.OPENROUTER_API_KEY,
     });
-    const model = openrouter(args.request.model || "openai/google/gemini-2.5-flash-lite");
+    const model = openrouter(args.request.model || DEFAULT_AI_MODEL);
 
     try {
       if (args.outputSchema) {

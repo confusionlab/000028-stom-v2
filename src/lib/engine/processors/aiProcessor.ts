@@ -6,6 +6,7 @@ import { useAppendActionHistory } from "../../stores/actionHistoryStore";
 import { useAIAction } from "../../stores/aiActionStore";
 import { nanoid } from "nanoid";
 import { DataWriter } from "../../data/dataWriter";
+import { DEFAULT_AI_MODEL } from "../../config";
 
 /**
  * Strips markdown formatting from a string, particularly for AI responses
@@ -178,7 +179,7 @@ export class AIProcessor implements AIProcessorInterface {
             "user-prompt": userPrompt,
             "system-prompt-template": systemPromptTemplate,
             vars: vars,
-            model: resolvedProps.model || "google/gemini-2.5-flash-lite",
+            model: resolvedProps.model || DEFAULT_AI_MODEL,
             "write-data-id": writeDataId || undefined,
           },
         },
@@ -329,7 +330,7 @@ export class AIProcessor implements AIProcessorInterface {
         "user-prompt": userPrompt,
         "system-prompt-template": systemPromptTemplate,
         vars: vars,
-        model: props.model || "google/gemini-2.5-flash-lite",
+        model: props.model || DEFAULT_AI_MODEL,
         "write-data-id": node["write-data-id"] || undefined,
       },
     };

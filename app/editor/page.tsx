@@ -21,6 +21,7 @@ import {
 import "reactflow/dist/style.css";
 import type { NodeMap, NodeObject, NodeId, NodeType, BranchSwitch } from "@/lib/types";
 import { extractDataIds } from "@/lib/data/dataDependencyHelper";
+import { DEFAULT_AI_MODEL } from "@/lib/config";
 
 interface Template {
   id: string;
@@ -176,13 +177,13 @@ const AIModularPropsEditor = ({
 }) => {
   const [localContext, setLocalContext] = React.useState(props.context || "");
   const [localOperations, setLocalOperations] = React.useState(props.operations || {});
-  const [localModel, setLocalModel] = React.useState(props.model || schema.properties?.model?.default || "google/gemini-2.5-flash-lite");
+  const [localModel, setLocalModel] = React.useState(props.model || schema.properties?.model?.default || DEFAULT_AI_MODEL);
 
   // Sync local state with props when they change externally
   React.useEffect(() => {
     setLocalContext(props.context || "");
     setLocalOperations(props.operations || {});
-    setLocalModel(props.model || schema.properties?.model?.default || "google/gemini-2.5-flash-lite");
+    setLocalModel(props.model || schema.properties?.model?.default || DEFAULT_AI_MODEL);
   }, [props.context, props.operations, props.model, schema.properties?.model?.default]);
 
   const updateProp = (key: string, value: any) => {
@@ -302,7 +303,7 @@ const AIModularPropsEditor = ({
             onChange={handleModelChange}
             onBlur={handleModelBlur}
             className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
-            placeholder="google/gemini-2.5-flash-lite"
+            placeholder={DEFAULT_AI_MODEL}
           />
         </div>
       )}
