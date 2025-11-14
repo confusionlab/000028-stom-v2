@@ -116,9 +116,10 @@ export const processAI = action({
         } else {
           // Fallback: if schema is not recognized, request plain text instead
           console.warn("[ PIPELINE ] Unrecognized outputSchema, falling back to text generation");
-          console.log("[ PIPELINE ] Full AI Request Prompt:");
-          console.log("[ PIPELINE ] System Prompt:", systemPrompt);
-          console.log("[ PIPELINE ] User Prompt:", userPrompt);
+          console.log("[ PIPELINE ] ========== FULL AI REQUEST PROMPT (EXACT VALUES BEING SENT) ==========");
+          console.log("[ PIPELINE ] System Prompt (system param):", JSON.stringify(systemPrompt));
+          console.log("[ PIPELINE ] User Prompt (prompt param):", JSON.stringify(userPrompt));
+          console.log("[ PIPELINE ] ====================================================================");
           const result = await generateText({
             model,
             system: systemPrompt,
@@ -128,9 +129,10 @@ export const processAI = action({
           return { rawText: result.text, json: null };
         }
 
-        console.log("[ PIPELINE ] Full AI Request Prompt:");
-        console.log("[ PIPELINE ] System Prompt:", systemPrompt);
-        console.log("[ PIPELINE ] User Prompt:", userPrompt);
+        console.log("[ PIPELINE ] ========== FULL AI REQUEST PROMPT (EXACT VALUES BEING SENT) ==========");
+        console.log("[ PIPELINE ] System Prompt (system param):", JSON.stringify(systemPrompt));
+        console.log("[ PIPELINE ] User Prompt (prompt param):", JSON.stringify(userPrompt));
+        console.log("[ PIPELINE ] ====================================================================");
         const result = await generateObject({
           model,
           system: systemPrompt,
@@ -146,9 +148,10 @@ export const processAI = action({
       } else {
         // Generate text output
         console.log("[ PIPELINE ] Convex AI generating text output");
-        console.log("[ PIPELINE ] Full AI Request Prompt:");
-        console.log("[ PIPELINE ] System Prompt:", systemPrompt);
-        console.log("[ PIPELINE ] User Prompt:", userPrompt);
+        console.log("[ PIPELINE ] ========== FULL AI REQUEST PROMPT (EXACT VALUES BEING SENT) ==========");
+        console.log("[ PIPELINE ] System Prompt (system param):", JSON.stringify(systemPrompt));
+        console.log("[ PIPELINE ] User Prompt (prompt param):", JSON.stringify(userPrompt));
+        console.log("[ PIPELINE ] ====================================================================");
         const result = await generateText({
           model,
           system: systemPrompt,
