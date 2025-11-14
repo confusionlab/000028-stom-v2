@@ -50,8 +50,7 @@
       "component-version": "1.0.0",
       "props": {
         "userPrompt": "Summarize this journal entry: ${journal-entry.last.value}",
-        "systemPromptTemplate": "ai-process",
-        "model": "google/gemini-2.5-flash-lite"
+        "systemPromptTemplate": "ai-process"
       },
       "write-data-id": "summary"
     }

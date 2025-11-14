@@ -54,8 +54,7 @@
         "options": [
           "good",
           "bad"
-        ],
-        "model": "google/gemini-2.5-flash-lite"
+        ]
       },
       "write-data-id": "residue-sentiment",
       "next-node": "node-branch-residue",
@@ -154,8 +153,7 @@
         "options": [
           "good",
           "bad"
-        ],
-        "model": "google/gemini-2.5-flash-lite"
+        ]
       },
       "write-data-id": "pattern-sentiment",
       "next-node": "node-branch-pattern",

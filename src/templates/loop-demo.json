@@ -35,8 +35,7 @@
       "props": {
         "userPrompt": "Classify the sentiment of this thought as positive or negative: ${thought.last.value}",
         "systemPromptTemplate": "ai-select",
-        "options": ["positive", "negative"],
-        "model": "google/gemini-2.5-flash-lite"
+        "options": ["positive", "negative"]
       },
       "write-data-id": "sentiment",
       "next-node": "node-branch"
