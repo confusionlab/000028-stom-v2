@@ -9,5 +9,5 @@
  * - convex/config.ts (for Convex backend)
  * - src/components/registry/ai-*.json (for JSON schema defaults)
  */
-export const DEFAULT_AI_MODEL = "google/gemini-2.5-flash";
+export const DEFAULT_AI_MODEL = "google/gemini-2.5-flash-lite";
 

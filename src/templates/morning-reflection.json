@@ -334,7 +334,7 @@
         "operations": {
           "ready": {
             "type": "select",
-            "prompt": "Are all the requirements fulfilled?",
+            "prompt": "Considering all entries together, are BOTH of the following requirements fully satisfied: (1) at least one specific action from yesterday, and (2) at least one specific emotion from yesterday? Return \"yes\" ONLY if both requirements are clearly present somewhere in the entries. Return \"no\" if EITHER requirement is missing or only vaguely implied.",
             "options": [
               "yes",
               "no"
@@ -342,10 +342,10 @@
           },
           "follow-up": {
             "type": "process",
-            "prompt": "write a concise follow up question to find out the missing requirements"
+            "prompt": "If the \"ready\" operation is \"no\", write ONE concise follow-up question that asks only about the requirement(s) that are still missing (specific action from yesterday and/or specific emotion from yesterday). Do NOT ask about requirements that are already clearly satisfied in the entries. If the \"ready\" operation is \"yes\" (all requirements are satisfied), return an empty string \"\"."
           }
         },
-        "context": "For the entries below, look for these requirements: Specific action from yesterday, specific emotion from yesterday.\n\nEntries: ${residue} "
+        "context": "You are checking whether the following two requirements are satisfied anywhere in the entries taken together (they do not need to appear in the same sentence or the same entry):\n\n1. The user clearly describes at least one specific action they took yesterday.\n2. The user clearly describes at least one specific emotion they felt yesterday.\n\nUse the entries below as the only source of truth.\n- Consider ALL entries together when deciding if the requirements are satisfied.\n- If both requirements are clearly satisfied anywhere in the entries, treat all requirements as fulfilled.\n- If either requirement is missing or only vaguely implied, treat the requirements as NOT fully fulfilled.\n\nEntries:\n${residue}"
       },
       "write-data-id": "residue-response",
       "next-node": "node-1762401635051",

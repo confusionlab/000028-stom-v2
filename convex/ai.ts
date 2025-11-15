@@ -22,17 +22,22 @@ You will receive:
 1. Context text to analyze
 2. Multiple operations to perform, each with a key/name
 
+General rules:
+- Treat the entire "Context" as a single combined document. If there are multiple entries, different entries may satisfy different requirements.
+- When an operation asks whether certain requirements are fulfilled, you must decide based on whether those requirements are clearly present anywhere in the context, not necessarily in the same sentence or entry.
+- If the context clearly satisfies a requirement, do NOT behave as if that requirement is missing.
+
 For each operation:
-- If it's a "select" operation: Choose ONE option from the provided list and return that exact option string
-- If it's a "process" operation: Generate appropriate output based on the prompt
+- If it's a "select" operation: Choose ONE option from the provided list and return that exact option string.
+- If it's a "process" operation: Generate appropriate output based on the prompt. If the prompt says to return an empty string or no follow-up when conditions are met, follow that instruction exactly.
 
 You must return a JSON object where each key matches an operation name, and the value is the result for that operation.
 
-IMPORTANT: 
-- Return only valid JSON
-- For select operations, return the exact option string (must match one of the provided options)
-- For process operations, return appropriate processed output
-- Do not include any explanations, descriptions, or additional text outside the JSON`;
+IMPORTANT:
+- Return only valid JSON.
+- For select operations, return the exact option string (must match one of the provided options).
+- For process operations, return appropriate processed output following the rules in the prompt.
+- Do not include any explanations, descriptions, or additional text outside the JSON.`;
 
 // System prompt template lookup
 const SYSTEM_PROMPT_TEMPLATES: Record<string, string> = {
