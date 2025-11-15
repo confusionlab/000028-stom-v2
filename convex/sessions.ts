@@ -202,3 +202,70 @@ export const deleteSession = mutation({
   },
 });
 
+// Delete all sessions for a user and all related data
+export const deleteAllSessionsByUser = mutation({
+  args: {
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    // Get all sessions for the user
+    const sessions = await ctx.db
+      .query("sessions")
+      .withIndex("userId", (q) => q.eq("userId", args.userId))
+      .collect();
+
+    // Delete all related data for each session
+    for (const session of sessions) {
+      // Execution states
+      const executionStates = await ctx.db
+        .query("executionStates")
+        .withIndex("sessionId", (q) => q.eq("sessionId", session._id))
+        .collect();
+      for (const state of executionStates) {
+        await ctx.db.delete(state._id);
+      }
+
+      // Data KV
+      const dataKV = await ctx.db
+        .query("dataKV")
+        .withIndex("sessionId_dataId", (q) => q.eq("sessionId", session._id))
+        .collect();
+      for (const kv of dataKV) {
+        await ctx.db.delete(kv._id);
+      }
+
+      // Block history
+      const blockHistory = await ctx.db
+        .query("blockHistory")
+        .withIndex("sessionId", (q) => q.eq("sessionId", session._id))
+        .collect();
+      for (const history of blockHistory) {
+        await ctx.db.delete(history._id);
+      }
+
+      // Action history
+      const actionHistory = await ctx.db
+        .query("actionHistory")
+        .withIndex("sessionId", (q) => q.eq("sessionId", session._id))
+        .collect();
+      for (const history of actionHistory) {
+        await ctx.db.delete(history._id);
+      }
+
+      // Pages
+      const pages = await ctx.db
+        .query("pages")
+        .withIndex("sessionId_pageId", (q) => q.eq("sessionId", session._id))
+        .collect();
+      for (const page of pages) {
+        await ctx.db.delete(page._id);
+      }
+
+      // Delete the session itself
+      await ctx.db.delete(session._id);
+    }
+
+    return { deletedCount: sessions.length };
+  },
+});
+

@@ -97,6 +97,12 @@ export default function Home() {
                     Editor
                   </Link>
                 )}
+                <Link
+                  href="/settings"
+                  className="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                >
+                  Settings
+                </Link>
                 <UserButton />
               </div>
             </div>
