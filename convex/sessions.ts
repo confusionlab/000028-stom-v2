@@ -37,6 +37,7 @@ export const getSessionsByUser = query({
   args: {
     userId: v.id("users"),
     status: v.optional(v.union(v.literal("running"), v.literal("completed"), v.literal("paused"), v.literal("error"))),
+    limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     let query = ctx.db.query("sessions").withIndex("userId", (q) => q.eq("userId", args.userId));
@@ -48,7 +49,17 @@ export const getSessionsByUser = query({
       );
     }
 
-    return await query.collect();
+    const sessions = await query.collect();
+    
+    // Sort by startedAt descending (latest first)
+    sessions.sort((a, b) => b.startedAt - a.startedAt);
+    
+    // Apply limit if provided
+    if (args.limit !== undefined) {
+      return sessions.slice(0, args.limit);
+    }
+    
+    return sessions;
   },
 });
 

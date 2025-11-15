@@ -1,21 +1,47 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useAuth } from "@clerk/nextjs";
+
+const INITIAL_LIMIT = 10;
+const LOAD_MORE_INCREMENT = 10;
 
 export function SessionsList() {
   const { getToken } = useAuth();
   const identity = useQuery(api.users.getCurrentUser);
   const deleteSession = useMutation(api.sessions.deleteSession);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [limit, setLimit] = useState(INITIAL_LIMIT);
+  
+  // Keep track of the last known good sessions to prevent flicker
+  const lastSessionsRef = useRef<any[]>([]);
 
-  const sessions = useQuery(
+  // Query limit + 1 to check if there are more sessions
+  const sessionsWithExtra = useQuery(
     api.sessions.getSessionsByUser,
-    identity?._id ? { userId: identity._id, status: undefined } : "skip"
+    identity?._id ? { userId: identity._id, status: undefined, limit: limit + 1 } : "skip"
   );
+  
+  // Update the ref when we have new data
+  useEffect(() => {
+    if (sessionsWithExtra) {
+      lastSessionsRef.current = sessionsWithExtra.slice(0, limit);
+    }
+  }, [sessionsWithExtra, limit]);
+  
+  // Use the current sessions if available, otherwise fall back to the last known sessions
+  const sessions = useMemo(() => {
+    if (sessionsWithExtra) {
+      return sessionsWithExtra.slice(0, limit);
+    }
+    return lastSessionsRef.current;
+  }, [sessionsWithExtra, limit]);
+  
+  // Check if there are more sessions available
+  const hasMore = sessionsWithExtra ? sessionsWithExtra.length > limit : false;
 
   const handleDelete = async (e: React.MouseEvent, sessionId: string) => {
     e.preventDefault();
@@ -62,6 +88,10 @@ export function SessionsList() {
       </div>
     );
   }
+
+  const handleLoadMore = () => {
+    setLimit(prev => prev + LOAD_MORE_INCREMENT);
+  };
 
   return (
     <div className="space-y-4">
@@ -119,6 +149,17 @@ export function SessionsList() {
           </Link>
         </div>
       ))}
+      
+      {hasMore && (
+        <div className="flex justify-center pt-4">
+          <button
+            onClick={handleLoadMore}
+            className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors font-medium"
+          >
+            Load More
+          </button>
+        </div>
+      )}
     </div>
   );
 }
