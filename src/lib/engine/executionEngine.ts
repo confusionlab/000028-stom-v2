@@ -52,8 +52,11 @@ export class ExecutionEngine {
   async start(nodeMap: NodeMap, sessionId?: SessionId) {
     this.nodeMap = nodeMap;
     
-    // Initialize execution state
-    if (!this.currentState && sessionId) {
+    // Initialize execution state if not already set
+    if (!this.currentState) {
+      if (!sessionId) {
+        throw new Error("Cannot start execution: sessionId is required");
+      }
       this.currentState = {
         "session-id": sessionId,
         "node-map-id": nodeMap["node-map-id"],
@@ -65,9 +68,12 @@ export class ExecutionEngine {
       };
     }
     
-    // Start with first node
+    // Start with first node - auto-execute immediately
     const firstNodeId = nodeMap["first-node"];
-    console.log("[ PIPELINE ] ExecutionEngine starting, scheduling first node:", firstNodeId);
+    if (!firstNodeId) {
+      throw new Error("Cannot start execution: nodeMap has no first-node");
+    }
+    console.log("[ PIPELINE ] ExecutionEngine starting, auto-executing first node:", firstNodeId);
     await this.scheduleNextNode(firstNodeId);
   }
 
