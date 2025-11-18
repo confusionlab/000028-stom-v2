@@ -12,7 +12,8 @@ interface Template {
   id: string;
   name: string;
   description: string;
-  icon: string;
+  imageUrl?: string;
+  tags?: string[];
 }
 
 export default function NewAdventures() {
@@ -23,6 +24,25 @@ export default function NewAdventures() {
   const [isCreating, setIsCreating] = useState(false);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(true);
+  
+  // Group templates by tags
+  const groupedTemplates = templates.reduce((acc, template) => {
+    const tagKey = template.tags && template.tags.length > 0 
+      ? template.tags[0] 
+      : "Other";
+    if (!acc[tagKey]) {
+      acc[tagKey] = [];
+    }
+    acc[tagKey].push(template);
+    return acc;
+  }, {} as Record<string, Template[]>);
+  
+  // Sort tag groups alphabetically, with "Other" at the end
+  const tagGroups = Object.entries(groupedTemplates).sort(([tagA], [tagB]) => {
+    if (tagA === "Other") return 1;
+    if (tagB === "Other") return -1;
+    return tagA.localeCompare(tagB);
+  });
 
   useEffect(() => {
     const fetchTemplates = async () => {
@@ -81,22 +101,39 @@ export default function NewAdventures() {
         ) : templates.length === 0 ? (
           <p className="text-white font-sans">No templates available</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl w-full">
-            {templates.map((template) => (
-              <button
-                key={template.id}
-                onClick={() => handleCreateSession(template.id)}
-                disabled={isCreating}
-                className="p-6 bg-white/10 hover:bg-white/20 rounded-lg transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed border border-white/20"
-              >
-                <div className="text-4xl mb-3">{template.icon}</div>
-                <h3 className="text-white font-sans text-xl font-semibold mb-2">
-                  {template.name}
-                </h3>
-                <p className="text-white/80 font-sans text-sm">
-                  {template.description}
-                </p>
-              </button>
+          <div className="w-full max-w-6xl space-y-12">
+            {tagGroups.map(([tag, tagTemplates]) => (
+              <div key={tag}>
+                <h2 className="text-white uppercase font-sans text-2xl tracking-wide mb-6">
+                  {tag}
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {tagTemplates.map((template) => (
+                    <button
+                      key={template.id}
+                      onClick={() => handleCreateSession(template.id)}
+                      disabled={isCreating}
+                      className="p-6 bg-white/10 hover:bg-white/20 rounded-lg transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed border border-white/20"
+                    >
+                      {template.imageUrl && (
+                        <div className="mb-4 aspect-video rounded overflow-hidden bg-white/10">
+                          <img
+                            src={template.imageUrl}
+                            alt={template.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <h3 className="text-white font-sans text-xl font-semibold mb-2">
+                        {template.name}
+                      </h3>
+                      <p className="text-white/80 font-sans text-sm">
+                        {template.description}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         )}

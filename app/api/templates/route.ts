@@ -6,18 +6,9 @@ interface TemplateMetadata {
   id: string;
   name: string;
   description: string;
-  icon: string;
+  imageUrl?: string;
+  tags?: string[];
 }
-
-// Map template titles to icons
-const getIconForTemplate = (title: string): string => {
-  const lowerTitle = title.toLowerCase();
-  if (lowerTitle.includes("simple") || lowerTitle.includes("basic")) return "🎯";
-  if (lowerTitle.includes("journal")) return "📝";
-  if (lowerTitle.includes("branch")) return "🌳";
-  if (lowerTitle.includes("loop")) return "🔄";
-  return "📄";
-};
 
 export async function GET() {
   try {
@@ -34,13 +25,15 @@ export async function GET() {
         
         const title = template.metadata?.title || template["node-map-id"] || "Untitled";
         const description = template.metadata?.description || `Template: ${title}`;
-        const icon = template.metadata?.icon || getIconForTemplate(title);
+        const imageUrl = template.metadata?.imageUrl;
+        const tags = template.metadata?.tags || [];
         
         return {
           id: template["node-map-id"] || file.replace(".json", ""),
           name: title,
           description: description,
-          icon: icon,
+          imageUrl: imageUrl,
+          tags: tags,
         };
       })
     );
