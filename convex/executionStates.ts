@@ -13,6 +13,8 @@ export const createExecutionState = mutation({
         title: v.optional(v.string()),
         version: v.string(),
         createdAt: v.string(),
+        imageUrl: v.optional(v.string()),
+        tags: v.optional(v.array(v.string())),
       }),
     }),
   },

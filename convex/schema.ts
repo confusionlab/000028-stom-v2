@@ -47,6 +47,8 @@ export default defineSchema({
         title: v.optional(v.string()),
         version: v.string(),
         createdAt: v.string(),
+        imageUrl: v.optional(v.string()),
+        tags: v.optional(v.array(v.string())),
       }),
     }),
     latestNodeId: v.optional(v.string()),
