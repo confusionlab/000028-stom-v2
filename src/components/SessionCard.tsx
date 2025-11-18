@@ -12,10 +12,10 @@ export function SessionCard({ imageUrl, title, onClick, disabled }: SessionCardP
     <button
       onClick={onClick}
       disabled={disabled}
-      className="w-full flex flex-col disabled:opacity-50 disabled:cursor-not-allowed"
+      className="w-56 h-48 flex flex-col disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {imageUrl && (
-        <div className="w-56 h-48 overflow-hidden mb-2">
+        <div className="w-full h-full overflow-hidden mb-2">
           <img
             src={imageUrl}
             alt={title}
