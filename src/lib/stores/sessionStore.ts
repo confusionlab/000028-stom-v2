@@ -2,8 +2,11 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { SessionId } from "../types";
 
-export function useSessions(userId: string, status?: "running" | "completed" | "paused" | "error") {
-  return useQuery(api.sessions.getSessionsByUser, { userId, status });
+export function useSessions(userId: string | undefined, status?: "running" | "completed" | "paused" | "error") {
+  return useQuery(
+    api.sessions.getSessionsByUser,
+    userId ? { userId, status } : "skip"
+  );
 }
 
 export function useSession(sessionId: SessionId) {
