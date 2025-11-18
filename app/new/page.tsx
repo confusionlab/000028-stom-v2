@@ -113,12 +113,12 @@ export default function NewAdventures() {
             {tagGroups.map(([tag, tagTemplates]) => (
               <div key={tag} className="w-screen">
                 <div className="px-8 mb-6">
-                  <h2 className="text-white uppercase font-sans text-2xl tracking-wide">
+                  <h2 className="text-black font-base text-4xl tracking-wide">
                     {tag}
                   </h2>
                 </div>
                 <div className="overflow-x-auto w-full scrollbar-hide">
-                  <div className="flex gap-12 w-max pl-8">
+                  <div className="flex gap-18 w-max pl-8">
                     {tagTemplates.map((template) => (
                       <div key={template.id} className="shrink-0 w-[200px]">
                         <SessionCard
