@@ -46,7 +46,7 @@ export default function RootLayout({
             <StoreUserEffect />
             <Link
               href="/"
-              className="fixed top-8 left-8 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 z-50 transition-colors font-inter"
+              className="fixed top-8 left-8 text-sm text-white z-50 transition-opacity hover:opacity-80 font-base"
             >
               Stom
             </Link>
