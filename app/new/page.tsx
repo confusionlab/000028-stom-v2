@@ -90,35 +90,35 @@ export default function NewAdventures() {
   return (
     <main className="min-h-screen bg-[#DEDEDE] flex flex-col">
       <div className="flex-1 flex flex-col">
-        <div className="px-8 py-16">
-          <h1 className="text-black uppercase font-sans text-4xl tracking-wide mb-12">
+        <div className="px-24 py-16">
+          <h1 className="text-black uppercase font-sans text-5xl tracking-wide mb-12">
             NEW ADVENTURES
           </h1>
         </div>
         
         {!isLoaded || !currentUser ? (
-          <div className="px-8">
+          <div className="px-24">
             <p className="text-white font-sans">Loading...</p>
           </div>
         ) : templatesLoading ? (
-          <div className="px-8">
+          <div className="px-24">
             <p className="text-white font-sans">Loading templates...</p>
           </div>
         ) : templates.length === 0 ? (
-          <div className="px-8">
+          <div className="px-24">
             <p className="text-white font-sans">No templates available</p>
           </div>
         ) : (
           <div className="w-full space-y-12">
             {tagGroups.map(([tag, tagTemplates]) => (
               <div key={tag} className="w-screen">
-                <div className="px-8 mb-6">
+                <div className="px-24 mb-6">
                   <h2 className="text-black font-base text-4xl tracking-wide">
                     {tag}
                   </h2>
                 </div>
                 <div className="overflow-x-auto w-full scrollbar-hide">
-                  <div className="flex gap-18 w-max pl-8">
+                  <div className="flex gap-22 w-max pl-24">
                     {tagTemplates.map((template) => (
                       <div key={template.id} className="shrink-0 w-[200px]">
                         <SessionCard

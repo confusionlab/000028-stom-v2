@@ -74,31 +74,31 @@ export default function PastDiscoveries() {
   return (
     <main className="min-h-screen bg-[#DEDEDE] flex flex-col">
       <div className="flex-1 flex flex-col">
-        <div className="px-8 py-16">
+        <div className="px-24 py-16">
           <h1 className="text-black uppercase font-sans text-4xl tracking-wide mb-12">
             PAST DISCOVERIES
           </h1>
         </div>
         
         {!isLoaded || !currentUser ? (
-          <div className="px-8">
+          <div className="px-24">
             <p className="text-white font-sans">Loading...</p>
           </div>
         ) : !sessions || sessions.length === 0 ? (
-          <div className="px-8">
+          <div className="px-24">
             <p className="text-white font-sans">No sessions yet.</p>
           </div>
         ) : (
           <div className="w-full space-y-12">
             {statusGroups.map(([status, statusSessions]) => (
               <div key={status} className="w-screen">
-                <div className="px-8 mb-6">
+                <div className="px-24 mb-6">
                   <h2 className="text-black font-base text-4xl tracking-wide">
                     {status}
                   </h2>
                 </div>
                 <div className="overflow-x-auto w-full scrollbar-hide">
-                  <div className="flex gap-18 w-max pl-8">
+                  <div className="flex gap-18 w-max pl-24">
                     {statusSessions.map((session) => {
                       const executionState = executionStatesMap?.[session._id];
                       const imageUrl = executionState?.nodeMapSnapshot?.metadata?.imageUrl;
