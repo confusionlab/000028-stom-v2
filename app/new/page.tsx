@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useCreateSession } from "@/lib/stores/sessionStore";
+import { SessionCard } from "@/components/SessionCard";
 
 interface Template {
   id: string;
@@ -107,30 +107,15 @@ export default function NewAdventures() {
                 <h2 className="text-white uppercase font-sans text-2xl tracking-wide mb-6">
                   {tag}
                 </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-36">
                   {tagTemplates.map((template) => (
-                    <button
+                    <SessionCard
                       key={template.id}
+                      imageUrl={template.imageUrl}
+                      title={template.name}
                       onClick={() => handleCreateSession(template.id)}
                       disabled={isCreating}
-                      className="p-6 bg-white/10 hover:bg-white/20 rounded-lg transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed border border-white/20"
-                    >
-                      {template.imageUrl && (
-                        <div className="mb-4 aspect-video rounded overflow-hidden bg-white/10">
-                          <img
-                            src={template.imageUrl}
-                            alt={template.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      )}
-                      <h3 className="text-white font-sans text-xl font-semibold mb-2">
-                        {template.name}
-                      </h3>
-                      <p className="text-white/80 font-sans text-sm">
-                        {template.description}
-                      </p>
-                    </button>
+                    />
                   ))}
                 </div>
               </div>
