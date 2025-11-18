@@ -9,14 +9,13 @@ import { api } from "../convex/_generated/api";
 
 export default function Home() {
   const router = useRouter();
-  const { isLoaded } = useAuth();
-  const currentUser = useQuery(api.users.getCurrentUser);
+  const { isLoaded, isSignedIn } = useAuth();
 
   useEffect(() => {
-    if (isLoaded && !currentUser) {
+    if (isLoaded && !isSignedIn) {
       router.push("/sign-in");
     }
-  }, [isLoaded, currentUser, router]);
+  }, [isLoaded, isSignedIn, router]);
 
   return (
     <main className="min-h-screen bg-[#C1C1C1] flex flex-col">

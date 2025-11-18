@@ -18,7 +18,7 @@ interface Template {
 
 export default function NewAdventures() {
   const router = useRouter();
-  const { isLoaded } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
   const currentUser = useQuery(api.users.getCurrentUser);
   const createSession = useCreateSession();
   const [isCreating, setIsCreating] = useState(false);
@@ -46,11 +46,11 @@ export default function NewAdventures() {
   });
 
   useEffect(() => {
-    if (isLoaded && !currentUser) {
+    if (isLoaded && !isSignedIn) {
       router.push("/sign-in");
       return;
     }
-  }, [isLoaded, currentUser, router]);
+  }, [isLoaded, isSignedIn, router]);
 
   useEffect(() => {
     const fetchTemplates = async () => {

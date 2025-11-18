@@ -10,7 +10,7 @@ import { useState, useEffect } from "react";
 
 export default function PastDiscoveries() {
   const router = useRouter();
-  const { isLoaded } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
   const currentUser = useQuery(api.users.getCurrentUser);
   const deleteSession = useMutation(api.sessions.deleteSession);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -22,10 +22,10 @@ export default function PastDiscoveries() {
   );
 
   useEffect(() => {
-    if (isLoaded && !currentUser) {
+    if (isLoaded && !isSignedIn) {
       router.push("/sign-in");
     }
-  }, [isLoaded, currentUser, router]);
+  }, [isLoaded, isSignedIn, router]);
 
   // Get execution states for all sessions to access imageUrl
   const sessionIds = sessions?.map(s => s._id) || [];
