@@ -55,6 +55,31 @@ export const getExecutionState = query({
   },
 });
 
+// Get execution states for multiple sessions (batch query)
+export const getExecutionStatesBySessionIds = query({
+  args: { sessionIds: v.array(v.id("sessions")) },
+  handler: async (ctx, args) => {
+    const states = await Promise.all(
+      args.sessionIds.map(async (sessionId) => {
+        return await ctx.db
+          .query("executionStates")
+          .withIndex("sessionId", (q) => q.eq("sessionId", sessionId))
+          .first();
+      })
+    );
+    
+    // Return as a map for easy lookup
+    const stateMap: Record<string, typeof states[0]> = {};
+    states.forEach((state, index) => {
+      if (state) {
+        stateMap[args.sessionIds[index]] = state;
+      }
+    });
+    
+    return stateMap;
+  },
+});
+
 // Update execution state
 export const updateExecutionState = mutation({
   args: {
