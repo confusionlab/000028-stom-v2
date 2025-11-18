@@ -81,9 +81,13 @@ export default function PastDiscoveries() {
           </h1>
         </div>
         
-        {!isLoaded || !currentUser ? (
+        {!isLoaded ? (
           <div className="px-24">
             <p className="text-white font-sans">Loading...</p>
+          </div>
+        ) : !currentUser ? (
+          <div className="px-24">
+            <p className="text-white font-sans">Please sign in to view your sessions.</p>
           </div>
         ) : !sessions || sessions.length === 0 ? (
           <div className="px-24">

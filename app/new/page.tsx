@@ -66,7 +66,12 @@ export default function NewAdventures() {
   }, []);
 
   const handleCreateSession = async (templateId: string) => {
-    if (!currentUser?._id || !createSession || isCreating) return;
+    if (!currentUser?._id || !createSession || isCreating) {
+      if (!currentUser) {
+        router.push("/");
+      }
+      return;
+    }
     
     setIsCreating(true);
     try {
@@ -97,7 +102,7 @@ export default function NewAdventures() {
           </h1>
         </div>
         
-        {!isLoaded || !currentUser ? (
+        {!isLoaded ? (
           <div className="px-24">
             <p className="text-white font-sans">Loading...</p>
           </div>
