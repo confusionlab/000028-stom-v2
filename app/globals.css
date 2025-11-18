@@ -33,6 +33,7 @@
   --warning-foreground: #ffffff;
   
   --gray-bg: #C1C1C1;
+  --light-gray-bg: #DEDEDE;
 }
 
 @theme inline {
@@ -58,6 +59,7 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-gray-bg: var(--gray-bg);
+  --color-light-gray-bg: var(--light-gray-bg);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-base: var(--font-eb-garamond);
