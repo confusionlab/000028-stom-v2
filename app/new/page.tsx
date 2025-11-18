@@ -91,7 +91,7 @@ export default function NewAdventures() {
   return (
     <main className="min-h-screen bg-[#DEDEDE] flex flex-col">
       <div className="flex-1 flex flex-col">
-        <div className="px-24 py-16">
+        <div className="px-24 pt-32 pb-16">
           <h1 className="text-black uppercase font-sans text-5xl tracking-wide mb-12">
             NEW ADVENTURES
           </h1>

@@ -75,8 +75,8 @@ export default function PastDiscoveries() {
   return (
     <main className="min-h-screen bg-[#DEDEDE] flex flex-col">
       <div className="flex-1 flex flex-col">
-        <div className="px-24 py-16">
-          <h1 className="text-black uppercase font-sans text-4xl tracking-wide mb-12">
+        <div className="px-24 pt-32 pb-16">
+          <h1 className="text-black uppercase font-sans text-5xl tracking-wide mb-12">
             PAST DISCOVERIES
           </h1>
         </div>
