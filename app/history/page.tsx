@@ -14,6 +14,7 @@ export default function PastDiscoveries() {
   const currentUser = useQuery(api.users.getCurrentUser);
   const deleteSession = useMutation(api.sessions.deleteSession);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [hoveredSessionId, setHoveredSessionId] = useState<string | null>(null);
   
   const sessions = useSessions(
     currentUser?._id,
@@ -109,6 +110,9 @@ export default function PastDiscoveries() {
                             title={session.metadata?.title || session.nodeMapId}
                             onClick={() => handleSessionClick(session._id)}
                             disabled={false}
+                            isHovered={hoveredSessionId === session._id ? true : hoveredSessionId !== null ? false : undefined}
+                            onMouseEnter={() => setHoveredSessionId(session._id)}
+                            onMouseLeave={() => setHoveredSessionId(null)}
                           />
                         </div>
                       );

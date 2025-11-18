@@ -24,6 +24,7 @@ export default function NewAdventures() {
   const [isCreating, setIsCreating] = useState(false);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(true);
+  const [hoveredTemplateId, setHoveredTemplateId] = useState<string | null>(null);
   
   // Group templates by tags
   const groupedTemplates = templates.reduce((acc, template) => {
@@ -126,6 +127,9 @@ export default function NewAdventures() {
                           title={template.name}
                           onClick={() => handleCreateSession(template.id)}
                           disabled={isCreating}
+                          isHovered={hoveredTemplateId === template.id ? true : hoveredTemplateId !== null ? false : undefined}
+                          onMouseEnter={() => setHoveredTemplateId(template.id)}
+                          onMouseLeave={() => setHoveredTemplateId(null)}
                         />
                       </div>
                     ))}
