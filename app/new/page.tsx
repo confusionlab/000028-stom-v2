@@ -46,6 +46,13 @@ export default function NewAdventures() {
   });
 
   useEffect(() => {
+    if (isLoaded && !currentUser) {
+      router.push("/sign-in");
+      return;
+    }
+  }, [isLoaded, currentUser, router]);
+
+  useEffect(() => {
     const fetchTemplates = async () => {
       try {
         const response = await fetch("/api/templates");

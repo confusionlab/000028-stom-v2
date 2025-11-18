@@ -6,7 +6,7 @@ import { api } from "../../convex/_generated/api";
 import { useAuth } from "@clerk/nextjs";
 import { useSessions } from "@/lib/stores/sessionStore";
 import { SessionCard } from "@/components/SessionCard";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export default function PastDiscoveries() {
   const router = useRouter();
@@ -20,6 +20,12 @@ export default function PastDiscoveries() {
     currentUser?._id,
     undefined
   );
+
+  useEffect(() => {
+    if (isLoaded && !currentUser) {
+      router.push("/sign-in");
+    }
+  }, [isLoaded, currentUser, router]);
 
   // Get execution states for all sessions to access imageUrl
   const sessionIds = sessions?.map(s => s._id) || [];
@@ -44,11 +50,11 @@ export default function PastDiscoveries() {
     return (order[statusA as keyof typeof order] ?? 999) - (order[statusB as keyof typeof order] ?? 999);
   });
 
-  const handleSessionClick = (sessionId: string) => {
+  const handleSessionClick = (sessionId: any) => {
     router.push(`/sessions/${sessionId}`);
   };
 
-  const handleDelete = async (e: React.MouseEvent, sessionId: string) => {
+  const handleDelete = async (e: React.MouseEvent, sessionId: any) => {
     e.preventDefault();
     e.stopPropagation();
     
