@@ -1,0 +1,273 @@
+{
+  "node-map-id": "cbt-session-1",
+  "first-node": "node-intro",
+  "nodes": {
+    "node-intro": {
+      "node-id": "node-intro",
+      "node-type": "display",
+      "component": "text-heading",
+      "component-version": "1.0.0",
+      "props": {
+        "heading": "CBT Session",
+        "smallText": "Let's untangle your thoughts, feelings, and behaviors."
+      },
+      "next-node": "node-initial-input",
+      "metadata": {
+        "label": "Introduction"
+      }
+    },
+    "node-initial-input": {
+      "node-id": "node-initial-input",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "What's on your mind? Briefly describe a feeling, thought, or behavior you're experiencing."
+      },
+      "write-data-id": "initial_entry",
+      "next-node": "node-classify",
+      "metadata": {
+        "label": "Initial Input"
+      }
+    },
+    "node-classify": {
+      "node-id": "node-classify",
+      "node-type": "ai",
+      "component": "ai-select",
+      "component-version": "1.0.0",
+      "props": {
+        "userPrompt": "Classify this input as 'feeling', 'thought', or 'behavior': ${initial_entry.last.value}",
+        "systemPromptTemplate": "ai-select",
+        "options": ["feeling", "thought", "behavior"]
+      },
+      "write-data-id": "entry_type",
+      "next-node": "node-branch-type",
+      "metadata": {
+        "label": "Classify Input"
+      }
+    },
+    "node-branch-type": {
+      "node-id": "node-branch-type",
+      "node-type": "branch",
+      "component": "branch",
+      "component-version": "1.0.0",
+      "props": {
+        "switch": {
+          "var": "entry_type.last.value",
+          "cases": [
+            { "value": "feeling", "to": "node-path-feeling" },
+            { "value": "thought", "to": "node-path-thought" },
+            { "value": "behavior", "to": "node-path-behavior" }
+          ],
+          "default": "node-path-thought"
+        }
+      },
+      "metadata": {
+        "label": "Branch by Type"
+      }
+    },
+
+    "node-path-feeling": {
+      "node-id": "node-path-feeling",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": { "text": "I understand you're feeling that way. Let's explore what triggered it." },
+      "next-node": "node-feeling-get-thought",
+      "metadata": { "label": "Feeling Path Start" }
+    },
+    "node-feeling-get-thought": {
+      "node-id": "node-feeling-get-thought",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": { "prompt": "What specific thought was going through your mind just before or during this feeling?" },
+      "write-data-id": "thought_entry",
+      "next-node": "node-feeling-get-behavior",
+      "metadata": { "label": "Get Thought (F)" }
+    },
+    "node-feeling-get-behavior": {
+      "node-id": "node-feeling-get-behavior",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": { "prompt": "What did you do (behavior) in response to this feeling?" },
+      "write-data-id": "behavior_entry",
+      "next-node": "node-analyze-feeling-start",
+      "metadata": { "label": "Get Behavior (F)" }
+    },
+
+    "node-path-thought": {
+      "node-id": "node-path-thought",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": { "text": "That's an interesting thought. Let's see how it affected you." },
+      "next-node": "node-thought-get-feeling",
+      "metadata": { "label": "Thought Path Start" }
+    },
+    "node-thought-get-feeling": {
+      "node-id": "node-thought-get-feeling",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": { "prompt": "How did this thought make you feel emotionally?" },
+      "write-data-id": "feeling_entry",
+      "next-node": "node-thought-get-behavior",
+      "metadata": { "label": "Get Feeling (T)" }
+    },
+    "node-thought-get-behavior": {
+      "node-id": "node-thought-get-behavior",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": { "prompt": "What did you do as a result of this thought?" },
+      "write-data-id": "behavior_entry",
+      "next-node": "node-analyze-thought-start",
+      "metadata": { "label": "Get Behavior (T)" }
+    },
+
+    "node-path-behavior": {
+      "node-id": "node-path-behavior",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": { "text": "Let's look at what led to that action." },
+      "next-node": "node-behavior-get-thought",
+      "metadata": { "label": "Behavior Path Start" }
+    },
+    "node-behavior-get-thought": {
+      "node-id": "node-behavior-get-thought",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": { "prompt": "What were you thinking right before you did that?" },
+      "write-data-id": "thought_entry",
+      "next-node": "node-behavior-get-feeling",
+      "metadata": { "label": "Get Thought (B)" }
+    },
+    "node-behavior-get-feeling": {
+      "node-id": "node-behavior-get-feeling",
+      "node-type": "input",
+      "component": "text-input",
+      "component-version": "1.0.0",
+      "props": { "prompt": "How were you feeling at that moment?" },
+      "write-data-id": "feeling_entry",
+      "next-node": "node-analyze-behavior-start",
+      "metadata": { "label": "Get Feeling (B)" }
+    },
+
+    "node-analyze-feeling-start": {
+      "node-id": "node-analyze-feeling-start",
+      "node-type": "ai",
+      "component": "ai-process",
+      "component-version": "1.0.0",
+      "props": {
+        "userPrompt": "Analyze this CBT triangle.\nFeeling (Primary): ${initial_entry.last.value}\nThought: ${thought_entry.last.value}\nBehavior: ${behavior_entry.last.value}\n\nExplain the connection between these three. How did the thought feed the feeling, and how did the behavior reinforce it?",
+        "systemPromptTemplate": "ai-process"
+      },
+      "write-data-id": "analysis_result",
+      "next-node": "node-display-analysis",
+      "metadata": { "label": "Analyze (Feeling Start)" }
+    },
+    "node-analyze-thought-start": {
+      "node-id": "node-analyze-thought-start",
+      "node-type": "ai",
+      "component": "ai-process",
+      "component-version": "1.0.0",
+      "props": {
+        "userPrompt": "Analyze this CBT triangle.\nThought (Primary): ${initial_entry.last.value}\nFeeling: ${feeling_entry.last.value}\nBehavior: ${behavior_entry.last.value}\n\nExplain the connection between these three. How did the thought trigger the feeling and behavior?",
+        "systemPromptTemplate": "ai-process"
+      },
+      "write-data-id": "analysis_result",
+      "next-node": "node-display-analysis",
+      "metadata": { "label": "Analyze (Thought Start)" }
+    },
+    "node-analyze-behavior-start": {
+      "node-id": "node-analyze-behavior-start",
+      "node-type": "ai",
+      "component": "ai-process",
+      "component-version": "1.0.0",
+      "props": {
+        "userPrompt": "Analyze this CBT triangle.\nBehavior (Primary): ${initial_entry.last.value}\nThought: ${thought_entry.last.value}\nFeeling: ${feeling_entry.last.value}\n\nExplain the connection between these three. What thoughts and feelings led to this behavior?",
+        "systemPromptTemplate": "ai-process"
+      },
+      "write-data-id": "analysis_result",
+      "next-node": "node-display-analysis",
+      "metadata": { "label": "Analyze (Behavior Start)" }
+    },
+
+    "node-display-analysis": {
+      "node-id": "node-display-analysis",
+      "node-type": "display",
+      "component": "text-simple",
+      "component-version": "1.0.0",
+      "props": {
+        "text": "${analysis_result.last.value}"
+      },
+      "next-node": "node-loop-check",
+      "metadata": {
+        "label": "Show Analysis"
+      }
+    },
+
+    "node-loop-check": {
+      "node-id": "node-loop-check",
+      "node-type": "input",
+      "component": "cards-single-select",
+      "component-version": "1.0.0",
+      "props": {
+        "prompt": "Do you want to explore another thought/feeling/behavior or go deeper into this one?",
+        "options": [
+          { "id": "loop", "label": "Explore another aspect", "description": "Start over with a new thought/feeling" },
+          { "id": "finish", "label": "I'm done for now", "description": "Finish the session" }
+        ]
+      },
+      "write-data-id": "next_step",
+      "next-node": "node-branch-loop",
+      "metadata": {
+        "label": "Loop Check"
+      }
+    },
+    "node-branch-loop": {
+      "node-id": "node-branch-loop",
+      "node-type": "branch",
+      "component": "branch",
+      "component-version": "1.0.0",
+      "props": {
+        "switch": {
+          "var": "next_step.last.value",
+          "cases": [
+            { "value": "loop", "to": "node-initial-input" },
+            { "value": "finish", "to": "node-end" }
+          ],
+          "default": "node-end"
+        }
+      },
+      "metadata": {
+        "label": "Branch Loop"
+      }
+    },
+    "node-end": {
+      "node-id": "node-end",
+      "node-type": "display",
+      "component": "text-heading",
+      "component-version": "1.0.0",
+      "props": {
+        "heading": "Session Complete",
+        "smallText": "Great job analyzing your patterns today."
+      },
+      "metadata": {
+        "label": "End"
+      }
+    }
+  },
+  "metadata": {
+    "title": "CBT Session",
+    "version": "1.0.0",
+    "createdAt": "2025-04-20T00:00:00.000Z",
+    "imageUrl": "/window.svg"
+  }
+}
+
+
